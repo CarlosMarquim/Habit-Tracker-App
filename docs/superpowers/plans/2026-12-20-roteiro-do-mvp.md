@@ -7,10 +7,10 @@ O MVP foi dividido em 5 planos. Cada um entrega algo que funciona e pode ser tes
 | # | Plano | O que entrega | Depende de | Situação |
 |---|---|---|---|---|
 | 1 | **Fundação e regras** | Projeto criado e todas as regras do app (datas, hábitos, foguinho, grade do mês, agenda, metas, tarefas) em funções testadas, sem tela e sem banco | nada | ✅ construído e testado: `2026-12-20-plano-1-fundacao-e-regras.md` |
-| 2 | **Banco e login** | Projeto no Supabase com as tabelas do modelo de dados (spec, seção 8), políticas RLS, login por código no e-mail e Google, SMTP próprio, backup semanal e a camada de dados com TanStack Query. Inclui: tipo de bloco em uso não pode ser apagado | 1 | ✅ escrito: `2026-12-20-plano-2-banco-e-login.md` |
+| 2 | **Banco e login** | Projeto no Supabase com as tabelas do modelo de dados (spec, seção 8), políticas RLS, login por código no e-mail e Google, SMTP próprio, backup semanal e a camada de dados com TanStack Query. Inclui: tipo de bloco em uso não pode ser apagado | 1 | ✅ construído e testado: `2026-12-20-plano-2-banco-e-login.md` |
 | 3 | **Design system** | Cores, tipografia, componentes, animações e tom, a partir das referências do criador e da vibe "lock-in" (spec, seção 7). Sai de uma conversa própria, não de código | nada | a conversar |
-| 4 | **Telas** | Hoje, Tarefas, Hábitos (com a grade), Agenda, Metas, navegação, Ajustes e primeiro uso | 1, 2 e 3 | a escrever |
-| 5 | **Instalação, offline e amigos** | PWA instalável, fila offline, publicação na Vercel, testes no iPhone e a lista do que fazer antes de convidar amigos | 4 | a escrever |
+| 4 | **Telas** | Hoje, Tarefas, Hábitos (com a grade), Agenda, Metas, navegação, Ajustes e primeiro uso | 1, 2 e 3 | a escrever. Inclui mutações otimistas (a marcação aparece na hora, antes de o banco responder) |
+| 5 | **Instalação, offline e amigos** | PWA instalável, fila offline, publicação na Vercel, testes no iPhone e a lista do que fazer antes de convidar amigos | 4 | a escrever. Inclui: Site URL e Redirect URL da Vercel no Supabase, e testar o login do Google dentro do app instalado no iPhone |
 
 Os planos 1, 2 e 3 são independentes: dá para começar a construção enquanto o criador junta as referências visuais. O design system só precisa estar pronto antes do plano 4 (telas).
 
@@ -24,3 +24,14 @@ Os planos 1, 2 e 3 são independentes: dá para começar a construção enquanto
 - `blocksForWeek` e `needsOwnCopy` aceitam `null`. Os ids materializados `${base.id}@${date}` são texto: aceitar como chave ou remapear ao salvar a cópia.
 - Não mutar arrays devolvidos (`blocksForWeek` devolve `stored.blocks`; `carryOver` compartilha `linkedTypeIds`), o que é importante com o cache do TanStack Query.
 - Plano 4: usar `canToggleHabit` em todo toque de marcação; passar `autoDoneById` para `pendingGoals`; decidir se `carryOver` mantém `parentId` quando o novo período sai do período da meta-mãe.
+
+## Requisitos herdados do plano 2 (para os planos 4 e 5)
+
+- Agenda: chamar `saveWeekCopy(materializeWeek(...))` antes do primeiro `saveWeekBlock` de uma semana. Sem isso, a cópia da semana nasce só com aquele bloco e esconde o resto da rotina base. A fila offline (plano 5) precisa repetir os dois na mesma ordem.
+- Agenda: `saveWeekCopy` junta os blocos (não sobrescreve), então um bloco apagado num aparelho pode voltar se outro aparelho, com dados velhos, salvar a cópia. Decidir a regra no plano 4 ou 5.
+- Metas: `saveGoal` não é atômico. Se falhar no meio, a fila offline deve repetir a chamada inteira.
+- Ao sair da conta, o cache em memória já é apagado (`src/auth/clearCache.ts`). O plano 5 precisa apagar também o cache salvo no aparelho e a fila offline.
+- Plano 5: avisar com uma mensagem clara quando faltarem as variáveis `VITE_SUPABASE_*` (hoje o app dá tela branca) e cadastrar a Site URL e a Redirect URL da Vercel no Supabase.
+- Plano 4: a tela de login atual é provisória; refazer com o design system.
+- Próxima migração (quando algum plano precisar de uma, sempre com autorização do criador): `start_time`/`end_time` obrigatórios nos blocos, índices em `user_id`, permissão de editar só as colunas certas do perfil e checagem de camada na ligação meta–tipo de bloco.
+- Backup: trocar `actions/upload-artifact@v4` por uma versão que rode no Node 24 (o GitHub avisa que a v4 usa o Node 20, descontinuado). Ensaiar uma restauração num projeto de teste antes de confiar no app para o dia a dia.

@@ -1,6 +1,6 @@
 # Habit Tracker App
 
-> Nome provisório · **Plano 1 (fundação e regras) construído e testado.** As telas, o login e o banco de dados chegam nos próximos planos.
+> Nome provisório · **Planos 1 (fundação e regras) e 2 (banco e login) construídos e testados.** As telas chegam nos próximos planos.
 
 Um web app instalável (PWA) que junta, num só lugar, os **hábitos diários**, a **rotina da semana**, as **tarefas** e as **metas** de ano, mês e semana. Feito para substituir o caderno de papel e a agenda separada por algo simples de abrir todo dia no celular.
 
@@ -120,14 +120,30 @@ Ficam para depois, se o uso real pedir:
 
 **Pré-requisito:** [Node.js](https://nodejs.org) na versão LTS (20.19+ ou 22.12+).
 
+**Chaves do Supabase:** copie o `.env.example` para `.env.local` e preencha as quatro variáveis (o próprio arquivo explica de onde vem cada uma). O `.env.local` nunca vai para o GitHub. Só as variáveis que começam com `VITE_` chegam ao navegador; a chave secreta e o endereço do banco ficam só no seu computador.
+
 ```bash
-npm install     # baixa as dependências (só na primeira vez)
-npm run dev     # abre o app em modo de desenvolvimento
-npm test        # roda os testes
-npm run build   # confere os tipos e gera a versão de produção
+npm install               # baixa as dependências (só na primeira vez)
+npm run dev               # abre o app em http://localhost:5173
+npm test                  # roda os testes das regras (não precisa de internet)
+npm run test:integration  # testa o banco de verdade, com usuários de teste criados e apagados na hora
+npm run db:push           # aplica no Supabase as migrações novas de supabase/migrations/
+npm run build             # confere os tipos e gera a versão de produção
 ```
 
-Por enquanto o app só mostra uma tela "Em construção". Login, banco de dados e instalação no celular chegam nos próximos planos (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
+Por enquanto o app mostra só a tela de login e, depois de entrar, "Entrou como …". As telas de verdade e a instalação no celular chegam nos próximos planos (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
+
+**Configurações feitas no painel do Supabase** (não ficam no código; refazer se criar um projeto novo):
+
+- **E-mail (SMTP):** Brevo, `smtp-relay.brevo.com`, porta `587`, remetente "Habit Tracker". O Supabase só deixa editar os modelos de e-mail depois de ligar um SMTP próprio.
+- **Modelos "Magic link or OTP" e "Confirm signup":** assunto "Seu código de acesso", corpo `Seu código para entrar: {{ .Token }}`.
+- **Tamanho do código (Email OTP Length):** `6`. O padrão do Supabase é 8, e o app espera 6.
+- **URL Configuration:** Site URL `http://localhost:5173` e Redirect URL `http://localhost:5173/**`.
+- **Google:** cliente OAuth "Habit Tracker" no Google Cloud, em modo de teste: só os e-mails da lista de usuários de teste conseguem entrar.
+
+**Se o código por e-mail parar de chegar:** a chave SMTP do Brevo expira depois de 90 dias sem uso (e, de qualquer jeito, em 1 ano). Gere uma nova no Brevo (*Configurações → SMTP & API → SMTP*) e troque a senha em *Authentication → Emails → SMTP Settings* no Supabase. O login pelo Google continua funcionando nesse meio-tempo.
+
+**Backup:** toda semana o GitHub salva uma cópia criptografada dos dados. Como baixar, abrir e restaurar está em [docs/backup.md](docs/backup.md).
 
 ## Como saberemos que está funcionando
 
