@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest'
+import type { WeekBlock } from './agenda'
+import { canLinkTo, carryOver, pendingGoals, periodKey, weeklyAutoProgress, type Goal } from './goals'
+
+const block = (id: string, typeId: string, date: string, start: string, end: string, actual: number | null): WeekBlock =>
+  ({ id, typeId, date, start, end, detail: null, done: actual !== null, actualMinutes: actual, origin: 'base' })
+const goal = (over: Partial<Goal>): Goal => ({
+  id: 'g', layer: 'week', period: '2026-12-21', title: 'Estudar 10 h', kind: 'number', target: 10, unit: 'horas',
+  manualProgress: 0, done: false, parentId: null, linkedTypeIds: ['study'], autoMode: 'hours', ...over,
+})
+const week: WeekBlock[] = [
+  block('b1', 'study', '2026-12-21', '14:00', '17:00', 180),
+  block('b2', 'study', '2026-12-22', '14:00', '16:00', 120),
+  block('b3', 'study', '2026-12-21', '10:00', '11:00', null),
+  block('b4', 'study', '2026-12-23', '14:00', '17:00', null),
+  block('b5', 'study', '2026-12-24', '14:00', '16:00', null),
+  block('b6', 'train', '2026-12-22', '18:00', '19:30', 90),
+]
+
+describe('metas', () => {
+  it('calcula a chave do período, inclusive na virada do ano', () => {
+    expect(periodKey('week', '2027-01-03')).toBe('2026-12-28')
+    expect(periodKey('month', '2026-12-20')).toBe('2026-12')
+    expect(periodKey('year', '2026-12-20')).toBe('2026')
+  })
+
+  it('só liga uma meta a outra de camada acima', () => {
+    expect([canLinkTo('week', 'month'), canLinkTo('week', 'year'), canLinkTo('month', 'year')]).toEqual([true, true, true])
+    expect([canLinkTo('month', 'week'), canLinkTo('year', 'year')]).toEqual([false, false])
+  })
+
+  it('soma as horas feitas e o que ainda está planejado', () => {
+    expect(weeklyAutoProgress(goal({}), week, '2026-12-23')).toEqual({ done: 5, planned: 10, shortfall: false })
+    expect(weeklyAutoProgress(goal({}), week, '2026-12-24')).toEqual({ done: 5, planned: 7, shortfall: true })
+  })
+
+  it('usa a duração ajustada do bloco', () => {
+    const adjusted = week.map((b) => (b.id === 'b2' ? { ...b, actualMinutes: 60 } : b))
+    expect(weeklyAutoProgress(goal({}), adjusted, '2026-12-23').done).toBe(4)
+  })
+
+  it('conta vezes quando a meta é de vezes', () => {
+    const trainGoal = goal({ title: 'Treinar 5 vezes', linkedTypeIds: ['train'], autoMode: 'times', target: 5 })
+    expect(weeklyAutoProgress(trainGoal, week, '2026-12-23')).toEqual({ done: 1, planned: 1, shortfall: true })
+  })
+
+  it('oferece trazer as metas pendentes e zera o progresso na cópia', () => {
+    const goals = [
+      goal({ id: 'g1', period: '2026-12-14', kind: 'check', done: true, linkedTypeIds: [], autoMode: null }),
+      goal({ id: 'g2', period: '2026-12-14', kind: 'check', done: false, linkedTypeIds: [], autoMode: null }),
+      goal({ id: 'g3', period: '2026-12-14', manualProgress: 8, linkedTypeIds: [], autoMode: null }),
+      goal({ id: 'g4', period: '2026-12-14', manualProgress: 10, linkedTypeIds: [], autoMode: null }),
+      goal({ id: 'g5', period: '2026-12-21', kind: 'check', done: false, linkedTypeIds: [], autoMode: null }),
+    ]
+    expect(pendingGoals(goals, 'week', '2026-12-14').map((g) => g.id)).toEqual(['g2', 'g3'])
+    expect(carryOver(goals[2], '2026-12-21', 'n1')).toMatchObject({ id: 'n1', period: '2026-12-21', manualProgress: 0, done: false, title: 'Estudar 10 h' })
+  })
+
+  it('sem blocos, a meta automática fica zerada e avisa', () => {
+    expect(weeklyAutoProgress(goal({}), [], '2026-12-23')).toEqual({ done: 0, planned: 0, shortfall: true })
+  })
+})

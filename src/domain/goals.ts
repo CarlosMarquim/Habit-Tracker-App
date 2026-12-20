@@ -1,0 +1,82 @@
+import { blockMinutes, type WeekBlock } from './agenda'
+import { weekStart, type CalendarDate } from './dates'
+
+export type GoalLayer = 'year' | 'month' | 'week'
+
+export interface Goal {
+  id: string
+  layer: GoalLayer
+  period: string
+  title: string
+  kind: 'check' | 'number'
+  target: number | null
+  unit: string | null
+  manualProgress: number
+  done: boolean
+  parentId: string | null
+  linkedTypeIds: string[]
+  autoMode: 'hours' | 'times' | null // só em metas da semana
+}
+
+export interface AutoProgress {
+  done: number
+  planned: number
+  shortfall: boolean
+}
+
+export function periodKey(layer: GoalLayer, date: CalendarDate): string {
+  if (layer === 'year') return date.slice(0, 4)
+  if (layer === 'month') return date.slice(0, 7)
+  return weekStart(date)
+}
+
+export function canLinkTo(child: GoalLayer, parent: GoalLayer): boolean {
+  if (child === 'week') return parent === 'month' || parent === 'year'
+  if (child === 'month') return parent === 'year'
+  return false
+}
+
+export function isAutomatic(goal: Goal): boolean {
+  return goal.layer === 'week' && goal.kind === 'number' && goal.linkedTypeIds.length > 0 && goal.autoMode !== null
+}
+
+export function weeklyAutoProgress(goal: Goal, weekBlocks: WeekBlock[], today: CalendarDate): AutoProgress {
+  const linked = weekBlocks.filter((b) => goal.linkedTypeIds.includes(b.typeId))
+  const finished = linked.filter((b) => b.done)
+  const upcoming = linked.filter((b) => !b.done && b.date >= today)
+
+  let done: number
+  let planned: number
+  if (goal.autoMode === 'hours') {
+    done = finished.reduce((sum, b) => sum + (b.actualMinutes ?? 0), 0) / 60
+    planned = done + upcoming.reduce((sum, b) => sum + blockMinutes(b), 0) / 60
+  } else {
+    done = finished.length
+    planned = done + upcoming.length
+  }
+  return { done, planned, shortfall: goal.target !== null && planned < goal.target }
+}
+
+export function isGoalComplete(goal: Goal, autoDone?: number): boolean {
+  if (goal.kind === 'check') return goal.done
+  if (goal.target === null) return false
+  return (autoDone ?? goal.manualProgress) >= goal.target
+}
+
+export function pendingGoals(
+  goals: Goal[],
+  layer: GoalLayer,
+  period: string,
+  autoDoneById?: ReadonlyMap<string, number>,
+): Goal[] {
+  return goals.filter(
+    (g) =>
+      g.layer === layer &&
+      g.period === period &&
+      !isGoalComplete(g, isAutomatic(g) ? autoDoneById?.get(g.id) : undefined),
+  )
+}
+
+export function carryOver(goal: Goal, newPeriod: string, newId: string): Goal {
+  return { ...goal, id: newId, period: newPeriod, done: false, manualProgress: 0 }
+}
