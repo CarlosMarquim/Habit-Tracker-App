@@ -118,7 +118,15 @@ Ficam para depois, se o uso real pedir:
 
 ## Como rodar
 
-**A definir.** As instruções de instalação e execução serão escritas quando o projeto for criado.
+**Pré-requisito:** [Node.js](https://nodejs.org) na versão LTS.
+
+```bash
+npm install     # baixa as dependências (só na primeira vez)
+npm run dev     # abre o app em modo de desenvolvimento
+npm test        # roda os testes
+```
+
+Por enquanto o app só mostra uma tela "Em construção". Login, banco de dados e instalação no celular chegam nos próximos planos (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
 
 ## Como saberemos que está funcionando
 
