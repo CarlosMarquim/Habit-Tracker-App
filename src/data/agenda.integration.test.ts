@@ -1,0 +1,195 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { materializeWeek, setBlockDone, type BaseBlock } from '../domain/agenda'
+import {
+  BlockTypeInUseError,
+  deleteBaseBlock,
+  deleteBlockType,
+  deleteWeek,
+  deleteWeekBlock,
+  getStoredWeek,
+  listBaseBlocks,
+  listBlockTypes,
+  listStoredWeeksFrom,
+  saveBaseBlock,
+  saveBlockType,
+  saveWeekBlock,
+  saveWeekCopy,
+} from './agenda'
+import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
+import type { BlockType } from './records'
+
+function makeType(overrides: Partial<BlockType> = {}): BlockType {
+  return { id: crypto.randomUUID(), name: 'Treino', color: '#00aa00', ...overrides }
+}
+
+function makeBase(typeId: string, overrides: Partial<BaseBlock> = {}): BaseBlock {
+  return {
+    id: crypto.randomUUID(),
+    weekday: 1,
+    start: '06:00',
+    end: '07:30',
+    typeId,
+    detail: null,
+    ...overrides,
+  }
+}
+
+describe('agenda (banco real)', () => {
+  let a: TestUser
+
+  beforeAll(async () => {
+    a = await createTestUser()
+  })
+
+  afterEach(async () => {
+    // Ordem segura para as chaves estrangeiras: semanas (levam os blocos), rotina base, tipos.
+    for (const table of ['weeks', 'base_blocks', 'block_types']) {
+      const { error } = await a.db.from(table).delete().eq('user_id', a.id)
+      if (error) throw error
+    }
+  })
+
+  afterAll(async () => {
+    await deleteTestUsers(a)
+  })
+
+  it('salva, lista por nome e edita tipos de bloco', async () => {
+    const b = makeType({ name: 'Estudo' })
+    const t = makeType({ name: 'Treino' })
+    await saveBlockType(a.db, t)
+    await saveBlockType(a.db, b)
+    expect((await listBlockTypes(a.db)).map((x) => x.id)).toEqual([b.id, t.id])
+
+    await saveBlockType(a.db, { ...t, name: 'Natação', color: '#0000ff' })
+    const again = await listBlockTypes(a.db)
+    expect(again).toHaveLength(2)
+    expect(again.find((x) => x.id === t.id)).toEqual({ id: t.id, name: 'Natação', color: '#0000ff' })
+  })
+
+  it('lista a rotina base por dia e horário, e apaga um bloco', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const late = makeBase(type.id, { weekday: 2, start: '05:00', end: '06:00' })
+    const early = makeBase(type.id, { weekday: 1, start: '06:00', end: '07:00' })
+    const earlier = makeBase(type.id, { weekday: 1, start: '05:00', end: '05:30' })
+    await saveBaseBlock(a.db, late)
+    await saveBaseBlock(a.db, early)
+    await saveBaseBlock(a.db, earlier)
+
+    expect((await listBaseBlocks(a.db)).map((x) => x.id)).toEqual([earlier.id, early.id, late.id])
+
+    await deleteBaseBlock(a.db, early.id)
+    expect((await listBaseBlocks(a.db)).map((x) => x.id)).toEqual([earlier.id, late.id])
+  })
+
+  it('tipo em uso não pode ser apagado', async () => {
+    const used = makeType({ name: 'Usado' })
+    const free = makeType({ name: 'Livre' })
+    await saveBlockType(a.db, used)
+    await saveBlockType(a.db, free)
+    await saveBaseBlock(a.db, makeBase(used.id))
+
+    await expect(deleteBlockType(a.db, used.id)).rejects.toBeInstanceOf(BlockTypeInUseError)
+    await expect(deleteBlockType(a.db, used.id)).rejects.toThrow(
+      'Este tipo está em uso e não pode ser apagado.',
+    )
+    await deleteBlockType(a.db, free.id)
+    expect((await listBlockTypes(a.db)).map((x) => x.id)).toEqual([used.id])
+  })
+
+  it('a cópia da semana guarda os blocos da rotina base', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const base = [
+      makeBase(type.id, { weekday: 1, start: '06:00', end: '07:00' }),
+      makeBase(type.id, { weekday: 3, start: '08:00', end: '09:00', detail: 'Série longa' }),
+    ]
+    for (const b of base) await saveBaseBlock(a.db, b)
+
+    const blocks = materializeWeek('2026-12-21', base)
+    await saveWeekCopy(a.db, '2026-12-21', blocks)
+
+    const stored = await getStoredWeek(a.db, '2026-12-21')
+    expect(stored?.weekStart).toBe('2026-12-21')
+    expect(stored?.blocks).toEqual(blocks)
+    expect(stored?.blocks.map((x) => x.id)).toEqual([
+      `${base[0].id}@2026-12-21`,
+      `${base[1].id}@2026-12-23`,
+    ])
+  })
+
+  it('salvar a mesma cópia duas vezes não duplica', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const base = [makeBase(type.id), makeBase(type.id, { weekday: 2 })]
+    for (const b of base) await saveBaseBlock(a.db, b)
+    const blocks = materializeWeek('2026-12-21', base)
+
+    await saveWeekCopy(a.db, '2026-12-21', blocks)
+    await expect(saveWeekCopy(a.db, '2026-12-21', blocks)).resolves.toBeUndefined()
+
+    expect((await getStoredWeek(a.db, '2026-12-21'))?.blocks).toHaveLength(2)
+    const { data } = await a.db.from('weeks').select('*')
+    expect(data).toHaveLength(1)
+  })
+
+  it('sem cópia, a semana é null', async () => {
+    expect(await getStoredWeek(a.db, '2026-12-21')).toBeNull()
+  })
+
+  it('marcar um bloco salva a duração', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const base = [makeBase(type.id)]
+    await saveBaseBlock(a.db, base[0])
+    const blocks = materializeWeek('2026-12-21', base)
+    await saveWeekCopy(a.db, '2026-12-21', blocks)
+
+    await saveWeekBlock(a.db, setBlockDone(blocks[0], true))
+
+    const [reloaded] = (await getStoredWeek(a.db, '2026-12-21'))!.blocks
+    expect(reloaded.done).toBe(true)
+    expect(reloaded.actualMinutes).toBe(90)
+  })
+
+  it('salvar um bloco numa semana sem cópia cria a semana; apagar o bloco o remove', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const base = [makeBase(type.id)]
+    const [block] = materializeWeek('2026-12-21', base)
+
+    await saveWeekBlock(a.db, block)
+    expect((await getStoredWeek(a.db, '2026-12-21'))?.blocks).toEqual([block])
+
+    await deleteWeekBlock(a.db, block.id)
+    expect((await getStoredWeek(a.db, '2026-12-21'))?.blocks).toEqual([])
+  })
+
+  it('refazer a semana troca os blocos', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const oldBase = [makeBase(type.id, { weekday: 1 })]
+    const newBase = [makeBase(type.id, { weekday: 4, start: '10:00', end: '11:00' })]
+    await saveWeekCopy(a.db, '2026-12-21', materializeWeek('2026-12-21', oldBase))
+
+    await deleteWeek(a.db, '2026-12-21')
+    expect(await getStoredWeek(a.db, '2026-12-21')).toBeNull()
+    await saveWeekCopy(a.db, '2026-12-21', materializeWeek('2026-12-21', newBase))
+
+    const stored = await getStoredWeek(a.db, '2026-12-21')
+    expect(stored?.blocks.map((x) => x.id)).toEqual([`${newBase[0].id}@2026-12-24`])
+  })
+
+  it('lista as semanas planejadas a partir de uma data', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const base = [makeBase(type.id)]
+    await saveWeekCopy(a.db, '2027-01-04', materializeWeek('2027-01-04', base))
+    await saveWeekCopy(a.db, '2026-12-21', materializeWeek('2026-12-21', base))
+    await saveWeekCopy(a.db, '2026-12-28', materializeWeek('2026-12-28', base))
+
+    const weeks = await listStoredWeeksFrom(a.db, '2026-12-28')
+    expect(weeks.map((w) => w.weekStart)).toEqual(['2026-12-28', '2027-01-04'])
+    expect(weeks.every((w) => w.blocks.length === 1)).toBe(true)
+  })
+})

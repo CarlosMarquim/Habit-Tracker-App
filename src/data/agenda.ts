@@ -1,0 +1,151 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { BaseBlock, StoredWeek, WeekBlock } from '../domain/agenda'
+import type { CalendarDate } from '../domain/dates'
+import {
+  baseBlockFromRow,
+  baseBlockToRow,
+  blockTypeFromRow,
+  blockTypeToRow,
+  weekBlockFromRow,
+  weekBlockToRow,
+} from './mappers'
+import type { BlockType } from './records'
+import type { BaseBlockRow, BlockTypeRow, WeekBlockRow } from './rows'
+
+export class BlockTypeInUseError extends Error {
+  constructor() {
+    super('Este tipo está em uso e não pode ser apagado.')
+    this.name = 'BlockTypeInUseError'
+  }
+}
+
+export async function listBlockTypes(db: SupabaseClient): Promise<BlockType[]> {
+  const { data, error } = await db
+    .from('block_types')
+    .select('*')
+    .order('name', { ascending: true })
+    .order('id', { ascending: true })
+  if (error) throw error
+  return (data as BlockTypeRow[]).map(blockTypeFromRow)
+}
+
+export async function saveBlockType(db: SupabaseClient, type: BlockType): Promise<void> {
+  const { error } = await db.from('block_types').upsert(blockTypeToRow(type))
+  if (error) throw error
+}
+
+export async function deleteBlockType(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from('block_types').delete().eq('id', id)
+  if (error) {
+    if (error.code === '23503') throw new BlockTypeInUseError()
+    throw error
+  }
+}
+
+export async function listBaseBlocks(db: SupabaseClient): Promise<BaseBlock[]> {
+  const { data, error } = await db
+    .from('base_blocks')
+    .select('*')
+    .order('weekday', { ascending: true })
+    .order('start_time', { ascending: true })
+    .order('id', { ascending: true })
+  if (error) throw error
+  return (data as BaseBlockRow[]).map(baseBlockFromRow)
+}
+
+export async function saveBaseBlock(db: SupabaseClient, block: BaseBlock): Promise<void> {
+  const { error } = await db.from('base_blocks').upsert(baseBlockToRow(block))
+  if (error) throw error
+}
+
+export async function deleteBaseBlock(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from('base_blocks').delete().eq('id', id)
+  if (error) throw error
+}
+
+function sortBlocks(rows: WeekBlockRow[]): WeekBlock[] {
+  return rows
+    .map(weekBlockFromRow)
+    .sort((a, b) =>
+      a.date !== b.date
+        ? a.date < b.date ? -1 : 1
+        : a.start !== b.start
+          ? a.start < b.start ? -1 : 1
+          : a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+    )
+}
+
+async function ensureWeek(db: SupabaseClient, weekStartDate: CalendarDate): Promise<void> {
+  const { error } = await db
+    .from('weeks')
+    .upsert({ week_start: weekStartDate }, { ignoreDuplicates: true })
+  if (error) throw error
+}
+
+export async function getStoredWeek(
+  db: SupabaseClient,
+  weekStartDate: CalendarDate,
+): Promise<StoredWeek | null> {
+  const { data: week, error: weekError } = await db
+    .from('weeks')
+    .select('week_start')
+    .eq('week_start', weekStartDate)
+    .maybeSingle()
+  if (weekError) throw weekError
+  if (!week) return null
+
+  const { data, error } = await db.from('week_blocks').select('*').eq('week_start', weekStartDate)
+  if (error) throw error
+  return { weekStart: weekStartDate, blocks: sortBlocks(data as WeekBlockRow[]) }
+}
+
+export async function listStoredWeeksFrom(
+  db: SupabaseClient,
+  fromWeekStart: CalendarDate,
+): Promise<StoredWeek[]> {
+  const { data: weeks, error: weeksError } = await db
+    .from('weeks')
+    .select('week_start')
+    .gte('week_start', fromWeekStart)
+    .order('week_start', { ascending: true })
+  if (weeksError) throw weeksError
+
+  const { data, error } = await db.from('week_blocks').select('*').gte('week_start', fromWeekStart)
+  if (error) throw error
+  const rows = data as WeekBlockRow[]
+
+  return (weeks as { week_start: CalendarDate }[]).map((w) => ({
+    weekStart: w.week_start,
+    blocks: sortBlocks(rows.filter((r) => r.week_start === w.week_start)),
+  }))
+}
+
+export async function saveWeekCopy(
+  db: SupabaseClient,
+  weekStartDate: CalendarDate,
+  blocks: WeekBlock[],
+): Promise<void> {
+  await ensureWeek(db, weekStartDate)
+  if (blocks.length === 0) return
+  const { error } = await db
+    .from('week_blocks')
+    .upsert(blocks.map(weekBlockToRow), { ignoreDuplicates: true })
+  if (error) throw error
+}
+
+export async function saveWeekBlock(db: SupabaseClient, block: WeekBlock): Promise<void> {
+  const row = weekBlockToRow(block)
+  await ensureWeek(db, row.week_start)
+  const { error } = await db.from('week_blocks').upsert(row)
+  if (error) throw error
+}
+
+export async function deleteWeekBlock(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.from('week_blocks').delete().eq('id', id)
+  if (error) throw error
+}
+
+export async function deleteWeek(db: SupabaseClient, weekStartDate: CalendarDate): Promise<void> {
+  const { error } = await db.from('weeks').delete().eq('week_start', weekStartDate)
+  if (error) throw error
+}
