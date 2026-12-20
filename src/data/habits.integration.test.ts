@@ -92,4 +92,33 @@ describe('hábitos (banco real)', () => {
     const { data } = await a.db.from('habit_logs').select('*').eq('habit_id', habit.id)
     expect(data).toEqual([])
   })
+
+  it('listDone devolve mais de 1000 registros e ignora os desmarcados', async () => {
+    const habits = [makeHabit({ position: 1 }), makeHabit({ position: 2 }), makeHabit({ position: 3 })]
+    for (const h of habits) await saveHabit(a.db, h)
+
+    const start = Date.UTC(2025, 0, 1)
+    const days = Array.from({ length: 350 }, (_, i) =>
+      new Date(start + i * 86_400_000).toISOString().slice(0, 10),
+    )
+    const rows = habits.flatMap((h) => days.map((date) => ({ habit_id: h.id, date, done: true })))
+    expect(rows.length).toBeGreaterThan(1000)
+    const off = { habit_id: habits[0].id, date: '2024-01-01', done: false }
+
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await a.db.from('habit_logs').insert(rows.slice(i, i + 500))
+      expect(error).toBeNull()
+    }
+    const { error } = await a.db.from('habit_logs').insert(off)
+    expect(error).toBeNull()
+
+    const done = await listDone(a.db, '2024-01-01', '2026-12-31')
+    let total = 0
+    for (const ids of done.values()) total += ids.size
+    expect(total).toBe(rows.length)
+    expect(done.has('2024-01-01')).toBe(false)
+    expect(done.get(days[349])?.size).toBe(3)
+
+    for (const h of habits) await deleteHabit(a.db, h.id)
+  })
 })

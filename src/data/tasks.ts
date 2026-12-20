@@ -1,16 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Task } from '../domain/tasks'
+import { fetchAll } from './fetchAll'
 import { taskFromRow, taskToRow } from './mappers'
 import type { TaskRow } from './rows'
 
 export async function listTasks(db: SupabaseClient): Promise<Task[]> {
-  const { data, error } = await db
-    .from('tasks')
-    .select('*')
-    .order('created_at', { ascending: true })
-    .order('id', { ascending: true })
-  if (error) throw error
-  return (data as TaskRow[]).map(taskFromRow)
+  const rows = await fetchAll<TaskRow>((lo, hi) =>
+    db
+      .from('tasks')
+      .select('*')
+      .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
+      .range(lo, hi),
+  )
+  return rows.map(taskFromRow)
 }
 
 export async function saveTask(db: SupabaseClient, task: Task): Promise<void> {
