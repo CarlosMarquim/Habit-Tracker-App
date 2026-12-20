@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { loadEnv } from 'vite'
 
 const env = loadEnv('development', process.cwd(), '')
@@ -9,8 +10,9 @@ if (!dbUrl) {
   process.exit(1)
 }
 
-const result = spawnSync('npx', ['supabase', 'db', 'push', '--db-url', dbUrl, '--yes'], {
+// Sem shell: a URL (com a senha) vai como argumento separado, sem passar por cmd.exe/sh.
+const cli = createRequire(import.meta.url).resolve('supabase/dist/supabase.js')
+const result = spawnSync(process.execPath, [cli, 'db', 'push', '--db-url', dbUrl, '--yes'], {
   stdio: 'inherit',
-  shell: true,
 })
 process.exit(result.status ?? 1)
