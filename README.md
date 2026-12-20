@@ -1,6 +1,6 @@
 # Habit Tracker App
 
-> Nome provisório · **Em planejamento:** ainda não há código.
+> Nome provisório · **Plano 1 (fundação e regras) construído e testado.** As telas, o login e o banco de dados chegam nos próximos planos.
 
 Um web app instalável (PWA) que junta, num só lugar, os **hábitos diários**, a **rotina da semana**, as **tarefas** e as **metas** de ano, mês e semana. Feito para substituir o caderno de papel e a agenda separada por algo simples de abrir todo dia no celular.
 
@@ -118,12 +118,13 @@ Ficam para depois, se o uso real pedir:
 
 ## Como rodar
 
-**Pré-requisito:** [Node.js](https://nodejs.org) na versão LTS.
+**Pré-requisito:** [Node.js](https://nodejs.org) na versão LTS (20.19+ ou 22.12+).
 
 ```bash
 npm install     # baixa as dependências (só na primeira vez)
 npm run dev     # abre o app em modo de desenvolvimento
 npm test        # roda os testes
+npm run build   # confere os tipos e gera a versão de produção
 ```
 
 Por enquanto o app só mostra uma tela "Em construção". Login, banco de dados e instalação no celular chegam nos próximos planos (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).

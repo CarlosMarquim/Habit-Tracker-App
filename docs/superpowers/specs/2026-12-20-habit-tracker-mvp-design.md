@@ -74,7 +74,7 @@ O **Expo (React Native)** foi descartado porque a versão web, que é o produto 
 - **Ações:** criar, editar, reordenar, arquivar, desarquivar, marcar e desmarcar.
 - **Apagar:** só no dia em que o hábito foi criado, para desfazer um engano. Depois disso, só arquivar: como o foguinho é recalculado a partir do histórico, apagar um hábito antigo mudaria dias que já passaram.
 - **Estado num dia:** feito ou não feito. Enquanto o dia não termina, o que falta fica **pendente**; depois que termina, o que não foi marcado vira **não feito** (✕).
-- **Edição:** hoje e ontem. Os dias anteriores ficam só para leitura.
+- **Edição:** hoje e ontem. Os dias anteriores ficam só para leitura. Além disso, só dá para marcar um hábito num dia em que ele estava ativo: não antes da criação e não durante um período arquivado.
 - **Ciclo de vida:**
   - Um hábito novo entra na conta no dia em que é criado, mas **nesse primeiro dia só conta se for marcado**. Criar hábitos à noite, pensando no dia seguinte, não pode estragar o dia nem gastar o congelamento.
   - Arquivar tira o hábito da conta a partir daquele dia; desarquivar o devolve a partir do dia em que ele voltou, e nesse dia vale a mesma regra do dia da criação: só conta se for marcado. O período arquivado fica neutro, e o histórico é sempre preservado.
@@ -119,9 +119,9 @@ hoje (com as mesmas definições de H e tol):
 ### 6.3 Grade do mês (aba Hábitos)
 
 - As linhas são os hábitos ativos no mês e as colunas, os dias.
-- Estados: ■ feito, ✕ não feito (dia que já passou), vazio (hoje pendente ou dia futuro) e neutro (antes de o hábito existir, no dia da criação sem marcação ou durante um período arquivado).
+- Estados: ■ feito, ✕ não feito (dia que já passou), vazio (hoje pendente ou dia futuro) e neutro (antes de o hábito existir, no dia da criação sem marcação ou durante um período arquivado). Dia em que o hábito não estava ativo é sempre neutro, mesmo que exista uma marca perdida nele.
 - Uma linha extra mostra o estado de cada dia: aceso, congelado ou apagado.
-- Dá para navegar entre os meses. Tocar num quadrado de hoje ou de ontem alterna o estado.
+- Dá para navegar entre os meses. Tocar num quadrado de hoje ou de ontem alterna o estado, desde que o hábito estivesse ativo naquele dia (quadrados neutros não respondem ao toque).
 - Fazer 31 colunas caberem no celular fica para o design system.
 
 ### 6.4 Agenda
@@ -135,6 +135,7 @@ hoje (com as mesmas definições de H e tol):
 **Efeito de editar a rotina base**
 - Nunca muda a semana atual nem as passadas.
 - Vale para as semanas futuras que ainda não foram mexidas.
+- **Limitação aceita:** uma semana passada que nunca foi aberta é copiada da rotina base atual na primeira vez que for vista.
 - Semanas futuras já planejadas mantêm o plano. O app avisa quais são e oferece refazer cada uma a partir da nova rotina, o que descarta os ajustes dela.
 
 **O que dá para editar**
@@ -162,7 +163,9 @@ hoje (com as mesmas definições de H e tol):
   - Unidade **horas:** soma a duração realizada dos blocos feitos daqueles tipos na semana.
   - Unidade **vezes:** conta os blocos feitos daqueles tipos.
   - **Planejado** = o que já foi feito + os blocos daqueles tipos ainda não feitos, de hoje em diante. Se o planejado for menor que o alvo, a meta avisa. Blocos de dias passados que não foram feitos não contam.
+  - **Modo automático:** cada meta ligada guarda se conta `horas` ou `vezes`, e a unidade mostrada segue o modo. Só existe nas metas da semana ligadas a tipos de bloco.
   - Não há ajuste manual. Horas feitas fora da agenda entram como um bloco avulso já marcado como feito, para que o número tenha uma origem só.
+- **Meta de número sem alvo:** nunca fica completa e não mostra aviso de falta.
 - **Fim do período:** as metas não concluídas ficam registradas como não concluídas. Ao abrir a semana ou o mês seguinte, o app oferece trazer as pendentes com um toque.
 
 ### 6.6 Tarefas
@@ -270,7 +273,7 @@ Toda entidade pertence a um usuário, e só ele pode lê-la ou alterá-la.
 - **Bloco da rotina base:** dia da semana, início, fim, tipo e detalhe padrão (opcional).
 - **Semana:** data de início (segunda-feira). Existir como registro significa que já virou cópia própria (6.4).
 - **Bloco da semana:** semana, data, início, fim, tipo, detalhe, feito, duração realizada e origem (rotina base ou avulso).
-- **Meta:** camada (ano, mês ou semana), período, título, tipo (concluir ou número), alvo, unidade, progresso manual, concluída, meta-mãe (opcional) e tipos de bloco ligados (só nas metas da semana).
+- **Meta:** camada (ano, mês ou semana), período, título, tipo (concluir ou número), alvo, unidade, progresso manual, concluída, meta-mãe (opcional) modo automático (`horas` ou `vezes`, só nas metas da semana ligadas a tipos de bloco) e tipos de bloco ligados (só nas metas da semana).
 - **Tarefa:** título, prazo (data, opcional), data de criação e data de conclusão (opcional).
 - **Foguinho:** não é armazenado como fonte da verdade; é calculado a partir dos registros (6.2). Um cache é permitido.
 
