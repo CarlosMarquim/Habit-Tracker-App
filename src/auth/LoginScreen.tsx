@@ -26,8 +26,8 @@ export function LoginScreen() {
     try {
       await sendLoginCode(supabase, email.trim())
       setStep('code')
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível enviar o código.')
+    } catch {
+      setError('Não foi possível enviar o código. Tente de novo em instantes.')
     } finally {
       setBusy(false)
     }
@@ -52,11 +52,14 @@ export function LoginScreen() {
   }
 
   async function handleGoogle() {
+    setBusy(true)
     setError(null)
     try {
       await signInWithGoogle(supabase)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Não foi possível entrar com o Google.')
+    } catch {
+      setError('Não foi possível entrar com o Google. Tente de novo.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -103,7 +106,7 @@ export function LoginScreen() {
           </button>
         </form>
       )}
-      <button type="button" onClick={handleGoogle}>
+      <button type="button" onClick={handleGoogle} disabled={busy}>
         Entrar com o Google
       </button>
       {error && <p role="alert">{error}</p>}

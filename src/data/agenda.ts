@@ -120,6 +120,11 @@ export async function listStoredWeeksFrom(
   }))
 }
 
+/**
+ * Grava a cópia de uma semana. A linha em `weeks` é "o primeiro que grava vence", mas os blocos
+ * são uma união (`ignoreDuplicates`): um bloco apagado num aparelho pode ser readicionado por
+ * outro aparelho desatualizado. A semântica final fica para os planos 4/5.
+ */
 export async function saveWeekCopy(
   db: SupabaseClient,
   weekStartDate: CalendarDate,
@@ -133,6 +138,11 @@ export async function saveWeekCopy(
   if (error) throw error
 }
 
+/**
+ * Grava um bloco da semana. Numa semana ainda sem cópia, cria uma cópia só com este bloco.
+ * Quem chama deve chamar `saveWeekCopy(materializeWeek(...))` antes do primeiro `saveWeekBlock`
+ * de uma semana; uma fila offline precisa reproduzir os dois, nessa ordem.
+ */
 export async function saveWeekBlock(db: SupabaseClient, block: WeekBlock): Promise<void> {
   const row = weekBlockToRow(block)
   await ensureWeek(db, row.week_start)

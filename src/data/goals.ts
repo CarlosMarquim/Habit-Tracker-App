@@ -41,6 +41,10 @@ export async function listChildGoals(db: SupabaseClient, parentId: string): Prom
   return (data as GoalWithLinks[]).map(fromRowWithLinks)
 }
 
+/**
+ * Grava a meta e depois as ligações com tipos de bloco, em dois passos: não é atômico.
+ * Se falhar no meio, quem chama deve refazer a chamada inteira.
+ */
 export async function saveGoal(db: SupabaseClient, goal: Goal): Promise<void> {
   const { error } = await db.from('goals').upsert(goalToRow(goal))
   if (error) throw error
