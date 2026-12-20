@@ -273,7 +273,7 @@ Toda entidade pertence a um usuário, e só ele pode lê-la ou alterá-la.
 - **Bloco da rotina base:** dia da semana, início, fim, tipo e detalhe padrão (opcional).
 - **Semana:** data de início (segunda-feira). Existir como registro significa que já virou cópia própria (6.4).
 - **Bloco da semana:** semana, data, início, fim, tipo, detalhe, feito, duração realizada e origem (rotina base ou avulso).
-- **Meta:** camada (ano, mês ou semana), período, título, tipo (concluir ou número), alvo, unidade, progresso manual, concluída, meta-mãe (opcional) modo automático (`horas` ou `vezes`, só nas metas da semana ligadas a tipos de bloco) e tipos de bloco ligados (só nas metas da semana).
+- **Meta:** camada (ano, mês ou semana), período, título, tipo (concluir ou número), alvo, unidade, progresso manual, concluída, meta-mãe (opcional), modo automático (`horas` ou `vezes`, só nas metas da semana ligadas a tipos de bloco) e tipos de bloco ligados (só nas metas da semana).
 - **Tarefa:** título, prazo (data, opcional), data de criação e data de conclusão (opcional).
 - **Foguinho:** não é armazenado como fonte da verdade; é calculado a partir dos registros (6.2). Um cache é permitido.
 
