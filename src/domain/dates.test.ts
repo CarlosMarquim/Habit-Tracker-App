@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { addDays, dayOfWeek, diffDays, eachDay, monthDays, today, weekDays, weekStart } from './dates'
 
 const originalTZ = process.env.TZ
-afterEach(() => { process.env.TZ = originalTZ })
+afterEach(() => {
+  if (originalTZ === undefined) delete process.env.TZ
+  else process.env.TZ = originalTZ
+})
 
 describe('today', () => {
   it('usa a data local do aparelho e vira à meia-noite', () => {

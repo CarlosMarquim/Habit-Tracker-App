@@ -70,11 +70,11 @@ export function materializeWeek(weekStartDate: CalendarDate, base: BaseBlock[]):
     .sort(byDateThenStart)
 }
 
-export function blocksForWeek(weekStartDate: CalendarDate, base: BaseBlock[], stored?: StoredWeek): WeekBlock[] {
+export function blocksForWeek(weekStartDate: CalendarDate, base: BaseBlock[], stored?: StoredWeek | null): WeekBlock[] {
   return stored ? stored.blocks : materializeWeek(weekStartDate, base)
 }
 
-export function needsOwnCopy(weekStartDate: CalendarDate, today: CalendarDate, stored?: StoredWeek): boolean {
+export function needsOwnCopy(weekStartDate: CalendarDate, today: CalendarDate, stored?: StoredWeek | null): boolean {
   return !stored && weekStartDate <= weekStart(today)
 }
 

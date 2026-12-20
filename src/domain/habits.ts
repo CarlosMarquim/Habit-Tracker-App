@@ -41,6 +41,11 @@ export function canEditDay(date: CalendarDate, today: CalendarDate): boolean {
   return date === today || date === addDays(today, -1)
 }
 
+/** Só dá para marcar hoje ou ontem, e só num dia em que o hábito estava ativo. */
+export function canToggleHabit(habit: Habit, date: CalendarDate, today: CalendarDate): boolean {
+  return canEditDay(date, today) && isActiveOn(habit, date)
+}
+
 export function canDeleteHabit(habit: Habit, today: CalendarDate): boolean {
   return habit.periods[0]?.start === today
 }

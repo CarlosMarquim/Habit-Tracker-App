@@ -25,9 +25,11 @@ describe('agenda', () => {
   it('uma semana com cópia própria ignora mudanças na rotina base', () => {
     const own: StoredWeek = { weekStart: '2026-12-21', blocks: materializeWeek('2026-12-21', base).slice(0, 1) }
     expect(blocksForWeek('2026-12-21', base, own)).toEqual(own.blocks)
+    expect(blocksForWeek('2026-12-21', base, null)).toEqual(materializeWeek('2026-12-21', base))
   })
 
   it('a cópia é criada quando a semana começa', () => {
+    expect(needsOwnCopy('2026-12-21', '2026-12-22', null)).toBe(true)
     expect(needsOwnCopy('2026-12-21', '2026-12-22')).toBe(true)
     expect(needsOwnCopy('2026-12-28', '2026-12-22')).toBe(false)
     expect(needsOwnCopy('2026-12-21', '2026-12-22', stored('2026-12-21'))).toBe(false)

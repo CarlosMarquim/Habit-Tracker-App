@@ -13,10 +13,11 @@ export interface MonthGrid {
 
 function cellState(habit: Habit, done: DoneIndex, day: CalendarDate, today: CalendarDate): CellState {
   if (day > today) return 'empty'
+  if (!isActiveOn(habit, day)) return 'neutral'
   const marked = isDone(done, habit.id, day)
   if (day === today) return marked ? 'done' : 'empty'
   if (marked) return 'done'
-  if (!isActiveOn(habit, day) || startsPeriodOn(habit, day)) return 'neutral'
+  if (startsPeriodOn(habit, day)) return 'neutral'
   return 'missed'
 }
 

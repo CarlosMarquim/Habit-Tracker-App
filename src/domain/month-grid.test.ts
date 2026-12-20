@@ -25,6 +25,20 @@ describe('grade do mês', () => {
     expect(grid.rows[0].cells.slice(6, 10)).toEqual(['neutral', 'neutral', 'missed', 'empty'])
   })
 
+  it('hábito arquivado hoje fica neutro hoje e o futuro continua vazio', () => {
+    const habits = [h('a', ['2026-12-07', TODAY])]
+    const done = doneIdx({})
+    const grid = buildMonthGrid(habits, done, computeStreak(habits, done, TODAY), 2026, 12, TODAY)
+    expect(grid.rows[0].cells.slice(8, 11)).toEqual(['missed', 'neutral', 'empty'])
+  })
+
+  it('uma marca num dia em que o hábito não estava ativo fica neutra', () => {
+    const habits = [h('a', ['2026-12-07', null])]
+    const done = doneIdx({ '2026-12-05': ['a'] })
+    const grid = buildMonthGrid(habits, done, computeStreak(habits, done, TODAY), 2026, 12, TODAY)
+    expect(grid.rows[0].cells[4]).toBe('neutral')
+  })
+
   it('usuário sem hábitos recebe a grade vazia', () => {
     const grid = buildMonthGrid([], new Map(), computeStreak([], new Map(), TODAY), 2026, 12, TODAY)
     expect(grid.rows).toEqual([])

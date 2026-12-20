@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  archiveHabit, canDeleteHabit, canEditDay, countedHabits, firstDay, isActiveOn, unarchiveHabit, type Habit,
+  archiveHabit, canDeleteHabit, canEditDay, canToggleHabit, countedHabits, firstDay, isActiveOn, unarchiveHabit, type Habit,
 } from './habits'
 import { doneIdx, h } from './test-helpers'
 
@@ -52,5 +52,16 @@ describe('hábitos', () => {
   it('encontra o primeiro dia de todos os hábitos', () => {
     expect(firstDay([h('a', ['2026-12-07', null]), h('b', ['2026-11-30', '2026-12-01'])])).toBe('2026-11-30')
     expect(firstDay([])).toBeNull()
+  })
+
+  it('só dá para marcar num dia em que o hábito estava ativo e que ainda é editável', () => {
+    const a = h('a', ['2026-12-01', null])
+    const novo = h('novo', ['2026-12-10', null])
+    const arquivadoHoje = h('arq', ['2026-12-01', '2026-12-10'])
+    expect(canToggleHabit(a, '2026-12-10', '2026-12-10')).toBe(true)
+    expect(canToggleHabit(a, '2026-12-09', '2026-12-10')).toBe(true)
+    expect(canToggleHabit(novo, '2026-12-09', '2026-12-10')).toBe(false)
+    expect(canToggleHabit(arquivadoHoje, '2026-12-10', '2026-12-10')).toBe(false)
+    expect(canToggleHabit(a, '2026-12-08', '2026-12-10')).toBe(false)
   })
 })
