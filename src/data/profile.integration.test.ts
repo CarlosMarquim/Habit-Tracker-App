@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestUser, deleteTestUser, type TestUser } from './integration-helpers'
+import { getProfile, updateProfile } from './profile'
+import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
 describe('perfis (banco real)', () => {
   let a: TestUser
@@ -11,8 +12,7 @@ describe('perfis (banco real)', () => {
   })
 
   afterAll(async () => {
-    if (a) await deleteTestUser(a)
-    if (b) await deleteTestUser(b)
+    await deleteTestUsers(a, b)
   })
 
   it('todo usuário novo ganha um perfil', async () => {
@@ -34,5 +34,10 @@ describe('perfis (banco real)', () => {
     const { data, error } = await a.db.from('profiles').select('name').eq('id', a.id).single()
     expect(error).toBeNull()
     expect(data!.name).not.toBe('x')
+  })
+
+  it('o perfil pode mudar de nome e tema', async () => {
+    await updateProfile(a.db, { name: 'Carlos', theme: 'dark' })
+    expect(await getProfile(a.db)).toEqual({ id: a.id, name: 'Carlos', theme: 'dark' })
   })
 })

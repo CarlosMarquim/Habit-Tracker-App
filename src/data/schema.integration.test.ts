@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { createTestUser, deleteTestUser, type TestUser } from './integration-helpers'
+import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
 const TABLES = [
   'habits',
@@ -23,7 +23,7 @@ describe('tabelas do app (banco real)', () => {
   })
 
   afterAll(async () => {
-    await Promise.allSettled([a && deleteTestUser(a), b && deleteTestUser(b)])
+    await deleteTestUsers(a, b)
   })
 
   async function ok<T>(p: PromiseLike<{ data: T; error: { code?: string; message: string } | null }>) {

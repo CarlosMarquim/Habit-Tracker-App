@@ -45,3 +45,14 @@ export async function deleteTestUser(user: TestUser): Promise<void> {
   const { error } = await adminClient().auth.admin.deleteUser(user.id)
   if (error) throw error
 }
+
+export async function deleteTestUsers(...users: (TestUser | undefined)[]): Promise<void> {
+  const present = users.filter((u): u is TestUser => u !== undefined)
+  const results = await Promise.allSettled(present.map((u) => deleteTestUser(u)))
+  const failed = results.flatMap((r, i) =>
+    r.status === 'rejected' ? [`${present[i].id}: ${String(r.reason?.message ?? r.reason)}`] : [],
+  )
+  if (failed.length > 0) {
+    throw new Error(`Não consegui apagar usuários de teste: ${failed.join('; ')}`)
+  }
+}
