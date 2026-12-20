@@ -1,0 +1,7 @@
+# Arquivos de trabalho dos ajudantes do Claude
+.superpowers/
+
+# Configuração local e segredos
+.claude/settings.local.json
+.env*
+!.env.example

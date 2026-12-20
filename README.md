@@ -1,0 +1,132 @@
+# Habit Tracker App
+
+> Nome provisório · **Em planejamento:** ainda não há código.
+
+Um web app instalável (PWA) que junta, num só lugar, os **hábitos diários**, a **rotina da semana**, as **tarefas** e as **metas** de ano, mês e semana. Feito para substituir o caderno de papel e a agenda separada por algo simples de abrir todo dia no celular.
+
+## Visão
+
+É para quem sente que a vida está bagunçada, que o dia vai embora no celular e os planos ficam parados, e decide virar a chave. O app é a ferramenta dessa virada: a pessoa marca os hábitos que quer manter todo dia, organiza a semana a partir de uma rotina base que se repete sozinha, anota as tarefas que aparecem e acompanha as metas, das grandes (do ano) às pequenas (da semana).
+
+Um foguinho motiva sem punir: deixar um hábito de lado num dia é permitido, e um dia ruim por semana é perdoado.
+
+O diferencial é a **simplicidade**. Ferramentas como o Notion fazem de tudo, mas confundem. Este app faz poucas coisas, e cada uma deve ser óbvia de enxergar e rápida de usar.
+
+## Identidade (em definição)
+
+A vibe é de **lock-in**, de "entrar na caverna": a pessoa se fecha, foca no que importa e, meses depois, volta outra pessoa. A direção é uma interface escura, com o fogo como a luz principal, e um tom curto e sério. Nome, marca e visual próprios serão definidos num design system.
+
+## Para quem
+
+1. **O criador**, que hoje marca hábitos e metas num caderno e não organiza a agenda em lugar nenhum.
+2. **Amigos e família**, se o uso diário provar valor.
+3. **Público geral**, talvez, com publicação nas lojas e plano pago.
+
+## Princípios
+
+- **Simples acima de tudo:** pouca coisa por tela, navegação óbvia.
+- **Entrar, marcar, sair:** o app não pode virar mais um motivo para ficar no celular.
+- **Marcar custa 1 toque** (2, no máximo, quando é preciso ajustar algo).
+- **Falhar faz parte:** o app ajuda a retomar ("recomeçar"), não pune ("perdeu").
+- **Gamificação elegante:** um foguinho e marcos discretos, sem pontos nem níveis.
+- **Celular primeiro**, funcionando bem também no computador.
+- **Pessoal primeiro:** só entra o que o uso diário pedir.
+
+## Funcionalidades do MVP
+
+### Hoje
+
+A tela principal. Mostra:
+
+- o **foguinho** e os quadradinhos dos hábitos do dia, com o aviso de quanto falta para acender ("falta 1 para acender") e se o congelamento da semana ainda está disponível;
+- a **rotina do dia** em ordem, com o bloco atual destacado e marcação de feito com um toque;
+- as **tarefas urgentes**: atrasadas e as que vencem hoje e amanhã;
+- um **resumo das metas da semana**, com acesso rápido às do mês.
+
+### Hábitos e foguinho
+
+- Hábitos **diários e sem horário**, do jeito que cada pessoa quiser: ler, rezar o terço, dieta limpa, treinar, estudar um pouco. Cada um tem nome, ícone, cor e uma meta opcional em texto ("15 minutos").
+- Criar, editar, arquivar e marcar como feito. Dá para corrigir o dia de ontem; os anteriores ficam travados.
+- Hábitos e agenda são **independentes**: marcar um bloco da agenda não marca nenhum hábito, e vice-versa.
+- **Um foguinho só, para o dia**, no estilo Duolingo:
+  - o dia **acende** se você deixar de fazer **no máximo 1 hábito** (com só 1 ou 2 hábitos, é preciso fazer todos);
+  - um dia que não acende **congela** o foguinho, que não cresce mas também não apaga. Vale um congelamento por semana (de segunda a domingo);
+  - se o congelamento da semana já foi usado, o próximo dia apagado faz o foguinho **recomeçar** do zero;
+  - marcos de 7, 30, 100 e 365 dias, com animações discretas.
+- **Grade do mês**: um quadradinho por hábito e por dia, como no caderno e no gráfico de contribuições do GitHub (■ feito, ✕ não feito).
+
+### Agenda (rotina da semana)
+
+- **Rotina base**: você define uma vez como é cada dia da semana (faculdade de manhã, estudo à tarde, treino à noite), e ela se repete sozinha. Quando a vida muda (as aulas voltam, começam as férias), basta editá-la.
+- **Semana**: nasce pronta a partir da rotina base. Você só preenche o que muda ("Treino → Corrida + Natação", "Estudo → Aula do curso"), muda blocos de dia e adiciona compromissos avulsos.
+- **Planeje quando quiser**: no domingo, na segunda (quando o treinador lança os treinos) ou dias antes, vendo as metas e as tarefas daquela semana, e ajuste ao longo dela.
+- Marque cada bloco como feito ao terminar.
+
+### Metas
+
+- Três camadas: **ano, mês e semana**.
+- Metas de **concluir** ("entregar a feature de login") ou de **número** ("estudar 10 horas", "faturar R$ 5.000").
+- Uma meta pode ser **ligada a outra da camada de cima** (a da semana ajuda a do mês, que ajuda a do ano), para você ver o que já fez por ela.
+- **Metas de horas da semana somam sozinhas**: ao marcar um bloco de estudo como feito, as horas entram na meta. A meta também avisa quando o que está planejado na agenda não basta para cumpri-la.
+
+### Tarefas
+
+- Para o que aparece de repente e tem prazo: "Trabalho de Redes, até quarta".
+- **Anotar em segundos:** toque no "+", escreva e, se quiser, escolha o prazo (hoje, amanhã, semana que vem ou um dia específico). Funciona até sem internet.
+- Lista completa numa aba própria, agrupada por prazo: atrasadas, hoje, amanhã, esta semana, mais tarde e sem prazo.
+- Concluir custa 1 toque. Tarefa atrasada aparece destacada, sem punição, e não mexe no foguinho.
+- **Tarefa não é meta:** tarefa é uma obrigação com prazo; meta é o que você decide conquistar.
+
+### Conta, nuvem e offline
+
+- Login com e-mail ou Google; os dados ficam na nuvem e cada pessoa vê só os seus.
+- Instalável na tela inicial do celular (PWA), com um primeiro uso guiado que ensina a instalar (no iPhone, pelo Safari) e a criar os primeiros hábitos.
+- **Marcar funciona sem internet** (saindo da piscina, no meio do pedal) e sincroniza quando o sinal volta.
+- Modos claro e escuro.
+
+### Navegação
+
+Barra inferior com cinco abas, como a do WhatsApp: **Hoje · Tarefas · Hábitos · Agenda · Metas**. A ordem final sai do design system.
+
+## Fora do MVP
+
+Ficam para depois, se o uso real pedir:
+
+- IA que monta a semana a partir de um texto ou da voz;
+- importação dos treinos do TrainingPeaks;
+- sincronização com Google Calendar ou Apple Calendar;
+- notificações e lembretes, inclusive de prazo das tarefas;
+- subtarefas, prioridades e tarefas repetidas;
+- hábitos que não são diários e foguinho por hábito;
+- estatísticas e relatórios;
+- pontos, níveis, conquistas e recursos sociais;
+- pagamentos e app nas lojas (o caminho previsto é o Capacitor, sem reescrever o app).
+
+## Stack
+
+| Parte | Tecnologia | Por quê |
+|---|---|---|
+| Interface | React + TypeScript + Vite | O app roda inteiro no aparelho, então abre e responde rápido; o TypeScript pega erros antes de chegarem à tela |
+| Visual | Tailwind CSS + shadcn/ui | Componentes bonitos e acessíveis, que ficam no projeto e aceitam qualquer identidade visual |
+| Animações | Motion | Animações curtas e fluidas: marcar, acender o foguinho, marcos |
+| Login e banco | Supabase (Auth + Postgres) | Login pronto, banco de verdade e regras para cada usuário ver só os próprios dados |
+| Dados no app | TanStack Query (com persistência) | A marcação aparece na hora, inclusive sem internet, e sincroniza depois |
+| Instalação | vite-plugin-pwa | Ícone na tela inicial e funcionamento offline |
+| Hospedagem | Vercel | Nova versão no ar a cada push; grátis enquanto o uso for pessoal, e plano pago quando o app for vendido |
+| Testes | Vitest + Playwright | Testes das regras do foguinho e dos fluxos principais |
+| Lojas (futuro) | Capacitor | Empacota este mesmo app para Android e iPhone |
+
+## Como rodar
+
+**A definir.** As instruções de instalação e execução serão escritas quando o projeto for criado.
+
+## Como saberemos que está funcionando
+
+- O criador usa o app todos os dias por 30 dias seguidos, no lugar do caderno.
+- Marcar um hábito leva menos de 5 segundos.
+- Pelo menos 3 pessoas próximas usam o app por duas semanas sem ajuda.
+- Cada atrito do uso diário vira um item da lista de melhorias.
+
+## Documentação
+
+- [Documento de design do MVP](docs/superpowers/specs/2026-12-20-habit-tracker-mvp-design.md): regras detalhadas, modelo de dados e decisões tomadas.
