@@ -1,3 +1,4 @@
+import { createClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
@@ -235,5 +236,80 @@ describe('tabelas do app (banco real)', () => {
     await ok(a.db.rpc('set_goal_block_types', { p_goal_id: goal.id, p_type_ids: [t2.id] }))
     const only = await ok(a.db.from('goal_block_types').select('type_id').eq('goal_id', goal.id))
     expect(only).toEqual([{ type_id: t2.id }])
+  })
+
+  it('ninguém aponta para o tipo ou a meta de outra pessoa', async () => {
+    const typeA = await newBlockType(a, 'Do A')
+    const goalA = (await ok(
+      a.db
+        .from('goals')
+        .insert({ layer: 'year', period: '2026', title: 'Meta do A', kind: 'check' })
+        .select()
+        .single(),
+    )) as { id: string }
+
+    const block = await b.db.from('base_blocks').insert({
+      weekday: 3,
+      start_time: '08:00',
+      end_time: '09:00',
+      type_id: typeA.id,
+    })
+    expect(block.error).not.toBeNull()
+
+    const child = await b.db
+      .from('goals')
+      .insert({ layer: 'month', period: '2026-12', title: 'Filha', kind: 'check', parent_id: goalA.id })
+    expect(child.error).not.toBeNull()
+  })
+
+  it('set_goal_block_types não mexe em meta nem em tipo de outra pessoa', async () => {
+    const typeA = await newBlockType(a, 'Ligado A')
+    const goalA = (await ok(
+      a.db
+        .from('goals')
+        .insert({ layer: 'week', period: '2026-12-21', title: 'Auto A', kind: 'number', target: 5, auto_mode: 'hours' })
+        .select()
+        .single(),
+    )) as { id: string }
+    await ok(a.db.rpc('set_goal_block_types', { p_goal_id: goalA.id, p_type_ids: [typeA.id] }))
+
+    // B tenta mexer na meta de A: erro ou sem efeito; as ligações de A ficam iguais
+    await b.db.rpc('set_goal_block_types', { p_goal_id: goalA.id, p_type_ids: [] })
+    const links = await ok(a.db.from('goal_block_types').select('type_id').eq('goal_id', goalA.id))
+    expect(links).toEqual([{ type_id: typeA.id }])
+
+    // B na própria meta, mas com tipo de A: erro
+    const goalB = (await ok(
+      b.db
+        .from('goals')
+        .insert({ layer: 'week', period: '2026-12-21', title: 'Auto B', kind: 'number', target: 5, auto_mode: 'hours' })
+        .select()
+        .single(),
+    )) as { id: string }
+    const res = await b.db.rpc('set_goal_block_types', { p_goal_id: goalB.id, p_type_ids: [typeA.id] })
+    expect(res.error).not.toBeNull()
+    const bLinks = await ok(b.db.from('goal_block_types').select('type_id').eq('goal_id', goalB.id))
+    expect(bLinks).toEqual([])
+  })
+
+  it('sem entrar na conta, nada é visível nem executável', async () => {
+    const anon = createClient(
+      process.env.VITE_SUPABASE_URL!,
+      process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,
+      { auth: { persistSession: false, autoRefreshToken: false } },
+    )
+    for (const table of [...TABLES, 'profiles']) {
+      const { data, error } = await anon.from(table).select('*')
+      expect(error !== null || (data ?? []).length === 0, `anônimo não deve ler ${table}`).toBe(true)
+    }
+    const goal = (await ok(
+      a.db
+        .from('goals')
+        .insert({ layer: 'year', period: '2028', title: 'Anon', kind: 'check' })
+        .select()
+        .single(),
+    )) as { id: string }
+    const rpc = await anon.rpc('set_goal_block_types', { p_goal_id: goal.id, p_type_ids: [] })
+    expect(rpc.error).not.toBeNull()
   })
 })
