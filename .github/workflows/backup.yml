@@ -34,9 +34,10 @@ jobs:
           set -euo pipefail
           DAY="$(date -u +%Y-%m-%d)"
           echo "DAY=${DAY}" >> "$GITHUB_ENV"
-          pg_dump "$SUPABASE_DB_URL" --schema=public --schema=auth --no-owner --no-privileges --file backup.sql
+          pg_dump "$SUPABASE_DB_URL" --schema=public --schema=auth --no-owner --no-privileges \
+            --data-only --exclude-table-data=auth.schema_migrations --file backup.sql
           gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
-            --passphrase "$BACKUP_PASSPHRASE" --output "backup-${DAY}.sql.gpg" backup.sql
+            --passphrase-fd 0 --output "backup-${DAY}.sql.gpg" backup.sql <<< "$BACKUP_PASSPHRASE"
           rm -f backup.sql
           test -s "backup-${DAY}.sql.gpg"
 
