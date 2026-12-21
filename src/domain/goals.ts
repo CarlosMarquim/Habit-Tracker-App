@@ -101,10 +101,27 @@ export function periodsOverlap(aLayer: GoalLayer, aPeriod: string, bLayer: GoalL
   return a.from <= b.to && b.from <= a.to
 }
 
-/** Metas pendentes que ainda não existem (pelo título) no período atual. */
+/** Os períodos em que pode estar a meta-mãe. A semana na virada toca dois meses, e até dois anos. */
+export function parentPeriods(layer: GoalLayer, period: string): { layer: GoalLayer; period: string }[] {
+  const { from, to } = periodDays(layer, period)
+  return (['month', 'year'] as const)
+    .filter((parent) => canLinkTo(layer, parent))
+    .flatMap((parent) => [...new Set([periodKey(parent, from), periodKey(parent, to)])].map((key) => ({ layer: parent, period: key })))
+}
+
+/** A meta diz que soma da agenda, mas não tem tipos: a gravação parou entre a meta e as ligações. */
+export function isHalfSaved(goal: Goal): boolean {
+  return goal.autoMode !== null && goal.linkedTypeIds.length === 0
+}
+
+/** Metas pendentes que ainda não existem (pelo título) no período atual. De títulos iguais, só a primeira. */
 export function carryCandidates(pending: Goal[], current: Goal[]): Goal[] {
-  const titles = new Set(current.map((g) => g.title))
-  return pending.filter((g) => !titles.has(g.title))
+  const titles = new Set(current.filter((g) => !isHalfSaved(g)).map((g) => g.title))
+  return pending.filter((g) => {
+    if (titles.has(g.title)) return false
+    titles.add(g.title)
+    return true
+  })
 }
 
 /** Copia a meta para um novo período. A meta-mãe só continua se ainda cobrir o novo período. */

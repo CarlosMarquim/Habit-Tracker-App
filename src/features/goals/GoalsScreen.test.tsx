@@ -15,6 +15,7 @@ vi.mock('../../data/supabase', () => ({ supabase: {} }))
 vi.mock('../../data/goals', async (original) => ({
   ...(await original<typeof import('../../data/goals')>()),
   listGoals: vi.fn(),
+  listChildGoals: vi.fn(),
   saveGoal: vi.fn(),
   updateGoal: vi.fn(),
   deleteGoal: vi.fn(),

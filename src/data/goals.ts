@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
+import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
 import type { Goal, GoalLayer } from '../domain/goals'
 import { BlockTypeGoneError } from './agenda'
 import { goalFromRow, goalPatchToRow, goalToRow } from './mappers'
@@ -13,6 +13,18 @@ export class GoalGoneError extends Error {
     super('Esta meta foi apagada em outro aparelho.')
     this.name = 'GoalGoneError'
   }
+}
+
+export class ParentGoalGoneError extends Error {
+  constructor() {
+    super('A meta-mãe foi apagada em outro aparelho.')
+    this.name = 'ParentGoalGoneError'
+  }
+}
+
+/** Na tabela `goals`, a única chave estrangeira que o app preenche é a da meta-mãe. */
+function goalWriteError(error: PostgrestError): Error {
+  return error.code === '23503' ? new ParentGoalGoneError() : error
 }
 
 function fromRowWithLinks(row: GoalWithLinks): Goal {
@@ -61,7 +73,7 @@ async function setLinks(db: SupabaseClient, goalId: string, typeIds: string[]): 
  */
 export async function saveGoal(db: SupabaseClient, goal: Goal): Promise<void> {
   const { error } = await db.from('goals').upsert(goalToRow(goal))
-  if (error) throw error
+  if (error) throw goalWriteError(error)
   try {
     await setLinks(db, goal.id, goal.linkedTypeIds)
   } catch (linkError) {
@@ -87,7 +99,7 @@ export async function updateGoal(db: SupabaseClient, id: string, patch: GoalPatc
   const { data, error } = await (Object.keys(row).length > 0
     ? goals.update(row).eq('id', id).select('id')
     : goals.select('id').eq('id', id))
-  if (error) throw error
+  if (error) throw goalWriteError(error)
   if (data.length === 0) throw new GoalGoneError()
   if (links !== undefined && links.length > 0) await setLinks(db, id, links)
 }

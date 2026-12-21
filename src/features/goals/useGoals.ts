@@ -3,7 +3,7 @@ import { useOptimistic } from '../../app/useOptimistic'
 import { useToast } from '../../app/useToast'
 import { useToday } from '../../app/useToday'
 import { BlockTypeGoneError } from '../../data/agenda'
-import { deleteGoal, GoalGoneError, saveGoal, updateGoal, type GoalPatch } from '../../data/goals'
+import { deleteGoal, GoalGoneError, ParentGoalGoneError, saveGoal, updateGoal, type GoalPatch } from '../../data/goals'
 import { baseBlocksQuery, blockTypesQuery, goalsQuery, storedWeekQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
 import { blocksForWeek } from '../../domain/agenda'
@@ -15,13 +15,20 @@ import { goalView, type GoalView } from './goalView'
 const SCOPE = 'goals'
 const KEYS = [['goals'], ['childGoals']]
 
-const byTitle = (a: Goal, b: Goal) => a.title.localeCompare(b.title, 'pt-BR') || (a.id < b.id ? -1 : 1)
+export const byTitle = (a: Goal, b: Goal) => a.title.localeCompare(b.title, 'pt-BR') || (a.id < b.id ? -1 : 1)
 
-/** Põe a meta na lista do período dela e a tira das outras: editar pode trocar a camada. */
+/** O banco recusou por um motivo que a pessoa entende: a mensagem do erro é o aviso. */
+const explains = (error: unknown): error is Error =>
+  error instanceof GoalGoneError || error instanceof ParentGoalGoneError || error instanceof BlockTypeGoneError
+
+/** As listas de metas no cache: por período e por meta-mãe. */
+const goalLists = (queryClient: QueryClient) => KEYS.flatMap((queryKey) => queryClient.getQueriesData<Goal[]>({ queryKey }))
+
+/** Põe a meta nas listas do período e da meta-mãe dela e a tira das outras: editar pode trocar os três. */
 function placeGoal(queryClient: QueryClient, goal: Goal) {
-  for (const [key, list] of queryClient.getQueriesData<Goal[]>({ queryKey: ['goals'] })) {
+  for (const [key, list] of goalLists(queryClient)) {
     if (!list) continue
-    const here = key[1] === goal.layer && key[2] === goal.period
+    const here = key[0] === 'goals' ? key[1] === goal.layer && key[2] === goal.period : key[1] === goal.parentId
     const others = list.filter((g) => g.id !== goal.id)
     if (here || others.length < list.length) queryClient.setQueryData(key, here ? [...others, goal] : others)
   }
@@ -30,12 +37,19 @@ function placeGoal(queryClient: QueryClient, goal: Goal) {
 function applyGoalWrite(queryClient: QueryClient, write: Write<Goal, GoalPatch>) {
   if ('create' in write) return placeGoal(queryClient, write.create)
   const { id, patch } = write
-  const current = queryClient
-    .getQueriesData<Goal[]>({ queryKey: ['goals'] })
+  const current = goalLists(queryClient)
     .flatMap(([, list]) => list ?? [])
     .find((goal) => goal.id === id)
   if (current) placeGoal(queryClient, { ...current, ...patch })
-  queryClient.setQueriesData<Goal[]>({ queryKey: ['childGoals'] }, (list) => list?.map((goal) => (goal.id === id ? { ...goal, ...patch } : goal)))
+}
+
+/** Como no banco: apagar a meta-mãe não apaga as ligadas, só solta. */
+function applyGoalRemoval(queryClient: QueryClient, id: string) {
+  for (const queryKey of KEYS) {
+    queryClient.setQueriesData<Goal[]>({ queryKey }, (list) =>
+      list?.filter((goal) => goal.id !== id).map((goal) => (goal.parentId === id ? { ...goal, parentId: null } : goal)),
+    )
+  }
 }
 
 export interface GoalActions {
@@ -55,15 +69,13 @@ export function useGoalActions(): GoalActions {
     mutate: (vars) => ('create' in vars ? saveGoal(supabase, vars.create) : updateGoal(supabase, vars.id, vars.patch)),
     apply: applyGoalWrite,
     keys: KEYS,
-    explained: (error) => error instanceof GoalGoneError || error instanceof BlockTypeGoneError,
+    explained: explains,
   })
 
   const erase = useOptimistic<string>({
     scope: SCOPE,
     mutate: (id) => deleteGoal(supabase, id),
-    apply(queryClient, id) {
-      for (const queryKey of KEYS) queryClient.setQueriesData<Goal[]>({ queryKey }, (list) => list?.filter((goal) => goal.id !== id))
-    },
+    apply: applyGoalRemoval,
     keys: KEYS,
   })
 
@@ -71,7 +83,7 @@ export function useGoalActions(): GoalActions {
     try {
       await write.runAsync(vars)
     } catch (error) {
-      if (error instanceof GoalGoneError || error instanceof BlockTypeGoneError) toast.show({ message: error.message, icon: 'fechar' })
+      if (explains(error)) toast.show({ message: error.message, icon: 'fechar' })
       if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
       throw error
     }

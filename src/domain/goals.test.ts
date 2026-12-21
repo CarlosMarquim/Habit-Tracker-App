@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WeekBlock } from './agenda'
-import { canLinkTo, carryCandidates, carryOver, pendingGoals, periodDays, periodKey, periodsOverlap, shiftPeriod, weeklyAutoProgress, type Goal } from './goals'
+import { canLinkTo, carryCandidates, carryOver, parentPeriods, pendingGoals, periodDays, periodKey, periodsOverlap, shiftPeriod, weeklyAutoProgress, type Goal } from './goals'
 
 const block = (id: string, typeId: string, date: string, start: string, end: string, actual: number | null): WeekBlock =>
   ({ id, typeId, date, start, end, detail: null, done: actual !== null, actualMinutes: actual, origin: 'base' })
@@ -103,5 +103,25 @@ describe('períodos e metas trazidas', () => {
     const estudar = goal({ id: 'est', title: 'Estudar' })
     expect(carryCandidates([ler, estudar], [{ ...ler, id: 'x' }])).toEqual([estudar])
     expect(carryCandidates([ler], [])).toEqual([ler])
+  })
+
+  it('duas pendentes com o mesmo título são oferecidas uma vez só', () => {
+    const ler = goal({ id: 'ler', title: 'Ler' })
+    expect(carryCandidates([ler, { ...ler, id: 'ler2' }], [])).toEqual([ler])
+  })
+
+  it('a cópia que ficou sem as ligações com os tipos não conta como trazida', () => {
+    const estudar = goal({ id: 'est', title: 'Estudar' })
+    expect(carryCandidates([estudar], [{ ...estudar, id: 'x', linkedTypeIds: [] }])).toEqual([estudar])
+  })
+
+  it('diz em que períodos pode estar a meta-mãe', () => {
+    expect(parentPeriods('week', '2026-12-28')).toEqual([
+      { layer: 'month', period: '2026-12' }, { layer: 'month', period: '2027-01' },
+      { layer: 'year', period: '2026' }, { layer: 'year', period: '2027' },
+    ])
+    expect(parentPeriods('week', '2026-12-14')).toEqual([{ layer: 'month', period: '2026-12' }, { layer: 'year', period: '2026' }])
+    expect(parentPeriods('month', '2027-01')).toEqual([{ layer: 'year', period: '2027' }])
+    expect(parentPeriods('year', '2026')).toEqual([])
   })
 })

@@ -5,8 +5,8 @@ import type { Goal } from '../domain/goals'
 import { bank } from './agendaBank'
 
 /**
- * Banco de mentira das metas: ligar a um tipo exige que ele exista, e atualizar uma meta apagada falha
- * sem trazê-la de volta. O arquivo de teste precisa trocar as funções de `src/data/goals` por `vi.fn()`.
+ * Banco de mentira das metas: ligar a um tipo ou a uma meta-mãe exige que existam, apagar a mãe solta as
+ * ligadas, e atualizar uma meta apagada falha sem trazê-la de volta. O arquivo de teste precisa trocar as funções de `src/data/goals` por `vi.fn()`.
  */
 export const goalBank: { goals: Goal[] } = { goals: [] }
 
@@ -15,20 +15,30 @@ export function mockGoals(start: Goal[] = []) {
   const needTypes = (ids: string[] = []) => {
     if (ids.some((id) => !bank.types.some((type) => type.id === id))) throw new BlockTypeGoneError()
   }
+  const needParent = (id: string | null = null) => {
+    if (id !== null && !goalBank.goals.some((g) => g.id === id)) throw new goals.ParentGoalGoneError()
+  }
+  vi.mocked(goals.listChildGoals).mockReset().mockImplementation(async (_db, parentId) =>
+    goalBank.goals.filter((g) => g.parentId === parentId),
+  )
   vi.mocked(goals.listGoals).mockReset().mockImplementation(async (_db, layer, period) =>
     goalBank.goals.filter((g) => g.layer === layer && g.period === period),
   )
   vi.mocked(goals.saveGoal).mockReset().mockImplementation(async (_db, goal) => {
+    needParent(goal.parentId)
     needTypes(goal.linkedTypeIds)
     goalBank.goals = [...goalBank.goals.filter((g) => g.id !== goal.id), goal]
   })
   vi.mocked(goals.updateGoal).mockReset().mockImplementation(async (_db, id, patch) => {
     if (!goalBank.goals.some((g) => g.id === id)) throw new goals.GoalGoneError()
+    needParent(patch.parentId)
     needTypes(patch.linkedTypeIds)
     goalBank.goals = goalBank.goals.map((g) => (g.id === id ? { ...g, ...patch } : g))
   })
   vi.mocked(goals.deleteGoal).mockReset().mockImplementation(async (_db, id) => {
-    goalBank.goals = goalBank.goals.filter((g) => g.id !== id)
+    goalBank.goals = goalBank.goals
+      .filter((g) => g.id !== id)
+      .map((g) => (g.parentId === id ? { ...g, parentId: null } : g))
   })
 }
 

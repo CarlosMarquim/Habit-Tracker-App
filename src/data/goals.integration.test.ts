@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Goal } from '../domain/goals'
 import { BlockTypeGoneError, deleteBlockType, saveBlockType } from './agenda'
-import { deleteGoal, GoalGoneError, listChildGoals, listGoals, saveGoal, updateGoal } from './goals'
+import { deleteGoal, GoalGoneError, listChildGoals, listGoals, ParentGoalGoneError, saveGoal, updateGoal } from './goals'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
 function makeGoal(overrides: Partial<Goal> = {}): Goal {
@@ -96,6 +96,24 @@ describe('metas (banco real)', () => {
     await saveGoal(a.db, makeGoal({ title: 'Solta' }))
 
     expect((await listChildGoals(a.db, parent.id)).map((g) => g.id)).toEqual([w2.id, w1.id])
+  })
+
+  it('apagar a meta-mãe solta as ligadas, sem apagá-las', async () => {
+    const parent = makeGoal({ layer: 'month', period: '2026-12', title: 'Mãe' })
+    const child = makeGoal({ parentId: parent.id })
+    await saveGoal(a.db, parent)
+    await saveGoal(a.db, child)
+    await deleteGoal(a.db, parent.id)
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([{ ...child, parentId: null }])
+  })
+
+  it('ligar a uma meta-mãe que já foi apagada diz o motivo, ao criar e ao editar', async () => {
+    const orphan = makeGoal({ parentId: crypto.randomUUID() })
+    await expect(saveGoal(a.db, orphan)).rejects.toBeInstanceOf(ParentGoalGoneError)
+    const goal = makeGoal()
+    await saveGoal(a.db, goal)
+    await expect(updateGoal(a.db, goal.id, { parentId: crypto.randomUUID() })).rejects.toBeInstanceOf(ParentGoalGoneError)
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([goal])
   })
 
   it('meta de número sem alvo é salva', async () => {

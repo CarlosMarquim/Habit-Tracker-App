@@ -10,10 +10,13 @@ import { PeriodNav } from '../../ui/PeriodNav'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { SegmentedControl } from '../../ui/SegmentedControl'
 import { Skeleton } from '../../ui/Skeleton'
+import { CarryOverCard } from './CarryOverCard'
+import { ChildGoals } from './ChildGoals'
 import { GoalCard } from './GoalCard'
 import { GoalSheet } from './GoalSheet'
 import { LAYERS } from './layers'
 import { ProgressSheet } from './ProgressSheet'
+import { useParentOptions } from './useGoalLinks'
 import { useGoals } from './useGoals'
 
 /** No endereço: `/metas?camada=mes`. Sem nada, abre a semana. */
@@ -49,6 +52,7 @@ export function GoalsScreen() {
   }
 
   const { queries, goals, view, toggle, save } = useGoals(layer, period)
+  const parents = useParentOptions(layer, period)
   /** A meta da folha aberta, como estava ao abrir. */
   const [editing, setEditing] = useState<{ goal: Goal; creating: boolean } | null>(null)
   /** O mesmo para a folha de progresso: na virada da semana ela continua aberta, com a meta que já tinha. */
@@ -69,6 +73,7 @@ export function GoalsScreen() {
         onPrev={() => show(layer, shiftPeriod(layer, period, -1))}
         onNext={() => show(layer, shiftPeriod(layer, period, 1))}
       />
+      <CarryOverCard layer={layer} period={period} />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="lista" />}>
         {goals.length === 0 ? (
           <EmptyState icon="metas" text={EMPTY[layer]} actionLabel="Criar meta" onAction={create} />
@@ -80,10 +85,13 @@ export function GoalsScreen() {
                 key={goal.id}
                 goal={goal}
                 view={view(goal)}
+                parentTitle={parents.find((parent) => parent.id === goal.parentId)?.title}
                 onToggle={() => toggle(goal)}
                 onOpen={() => setEditing({ goal, creating: false })}
                 onAdjust={hasManualProgress(goal) ? () => setAdjusting(goal) : undefined}
-              />
+              >
+                {layer === 'week' ? null : <ChildGoals goal={goal} />}
+              </GoalCard>
             ))}
           </>
         )}

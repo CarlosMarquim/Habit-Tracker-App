@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { QueryBoundary } from '../../app/QueryBoundary'
 import { useChangedFields } from '../../app/useChangedFields'
@@ -15,6 +16,8 @@ import { TextField } from '../../ui/TextField'
 import { useBlockTypes } from '../agenda/useRoutine'
 import { useSheetWrite } from '../agenda/useSheetWrite'
 import { LAYERS } from './layers'
+import { ParentField } from './ParentField'
+import { useParentChoices } from './useGoalLinks'
 import { useGoalActions } from './useGoals'
 
 const KINDS = [{ value: 'check', label: 'Concluir' }, { value: 'number', label: 'Número' }]
@@ -33,10 +36,11 @@ interface Form {
   fromAgenda: boolean
   typeIds: string[]
   mode: Goal['autoMode']
+  parentId: string | null
 }
 
-/** O que a folha grava. O progresso e a meta-mãe ficam como estão. */
-type Fields = Required<Omit<GoalPatch, 'manualProgress' | 'parentId'>>
+/** O que a folha grava. O progresso fica como está. */
+type Fields = Required<Omit<GoalPatch, 'manualProgress'>>
 
 const formOf = (goal: Goal): Form => ({
   layer: goal.layer,
@@ -47,6 +51,7 @@ const formOf = (goal: Goal): Form => ({
   fromAgenda: isAutomatic(goal),
   typeIds: goal.linkedTypeIds,
   mode: goal.autoMode,
+  parentId: goal.parentId,
 })
 
 function parseTarget(text: string): { value: number | null; error?: string } {
@@ -88,6 +93,17 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   const canSum = isNumber && form.layer === 'week'
   const summing = canSum && form.fromAgenda
 
+  const queryClient = useQueryClient()
+  const period = periodIn(form.layer)
+  const choices = useParentChoices(form.layer, period)
+  // As da camada em que a meta está: dizem o nome da mãe que ficou para trás ao trocar de camada.
+  const before = useParentChoices(goal.layer, goal.period)
+  const parentOptions = choices.goals.filter((option) => option.id !== goal.id)
+  const parent = parentOptions.find((option) => option.id === form.parentId) ?? null
+  /** Sem mexer na camada nem na ligação, ela segue o que está guardado. */
+  const relinking = form.layer !== goal.layer || touched.parentId !== undefined
+  const lostParent = relinking && choices.loaded && !parent ? before.goals.find((option) => option.id === form.parentId) : undefined
+
   function change(patch: Partial<Form>) {
     setTouched((current) => ({ ...current, ...patch }))
     setErrors((current) => {
@@ -116,6 +132,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
     const typeIds = touched.typeIds === undefined ? goal.linkedTypeIds : touched.typeIds.filter((id) => types.some((type) => type.id === id))
     if (summing && typeIds.length === 0) found.typeIds = 'Escolha ao menos um tipo de bloco.'
     if (summing && form.mode === null) found.mode = 'Escolha Horas ou Vezes.'
+    if (relinking && form.parentId !== null && !choices.loaded) found.parentId = 'Não deu para conferir a meta-mãe. Tente de novo.'
     setErrors(found)
     if (Object.keys(found).length > 0) return null
 
@@ -124,7 +141,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
     const unit = summing ? (isAutomatic(goal) ? goal.unit : null) : manualUnit
     return {
       layer: form.layer,
-      period: periodIn(form.layer),
+      period,
       title: touched.title === undefined ? goal.title : title,
       kind: form.kind,
       done: isNumber ? false : goal.done,
@@ -132,6 +149,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       unit: isNumber ? unit : null,
       autoMode: summing ? form.mode : null,
       linkedTypeIds: summing ? typeIds : [],
+      parentId: relinking ? (parent?.id ?? null) : goal.parentId,
     }
   }
 
@@ -154,6 +172,8 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   }
 
   const locked = busy !== null
+  /** Já lidas pela lista de ligadas da tela. */
+  const hasLinked = (queryClient.getQueryData<Goal[]>(['childGoals', goal.id]) ?? []).length > 0
   return (
     <Sheet
       title={creating ? 'Nova meta' : 'Editar meta'}
@@ -225,6 +245,19 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
             )}
           </div>
         ) : null}
+        <div className="grid gap-1 empty:hidden">
+          <QueryBoundary queries={choices.queries} skeleton={null}>
+            {parentOptions.length > 0 ? (
+              <ParentField options={parentOptions} selected={parent} disabled={locked} onChange={(parentId) => change({ parentId })} />
+            ) : null}
+          </QueryBoundary>
+          {lostParent ? (
+            <p role="status" className="m-0 text-footnote text-label-2 wrap-anywhere">
+              “{lostParent.title}” não pode ser a meta-mãe aqui. Ao salvar, a meta fica sem ligação.
+            </p>
+          ) : null}
+          <FieldError text={errors.parentId} />
+        </div>
         {creating ? <Button type="submit" size="lg" fullWidth loading={busy === 'save'} disabled={locked}>Criar meta</Button> : null}
       </form>
       {creating ? null : (
@@ -235,7 +268,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       <ConfirmDialog
         open={confirming}
         title="Apagar esta meta?"
-        text={`“${goal.title}” sai da lista e não volta.`}
+        text={`“${goal.title}” sai da lista e não volta.${hasLinked ? ' As metas ligadas a ela continuam, sem a ligação.' : ''}`}
         confirmLabel="Apagar meta"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
@@ -247,6 +280,6 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   )
 }
 
-function FieldError({ id, text }: { id: string; text?: string }) {
+function FieldError({ id, text }: { id?: string; text?: string }) {
   return text ? <p id={id} role="alert" className="m-0 mt-1 text-footnote font-medium text-label">{text}</p> : null
 }

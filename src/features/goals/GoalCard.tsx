@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Goal } from '../../domain/goals'
 import { Card } from '../../ui/Card'
 import { Icon } from '../../ui/Icon'
@@ -11,6 +11,10 @@ const TITLE_BUTTON =
 export interface GoalCardProps {
   goal: Goal
   view: GoalView
+  /** O título da meta-mãe, se houver. */
+  parentTitle?: string
+  /** Embaixo de tudo o que é da própria meta: as ligadas a ela. */
+  children?: ReactNode
   onToggle: () => void
   onOpen: () => void
   /** Sem ele, o progresso não se ajusta à mão: é a soma da agenda. */
@@ -18,7 +22,7 @@ export interface GoalCardProps {
 }
 
 /** Uma meta na aba Metas. Tocar no título abre a edição. */
-export function GoalCard({ goal, view, onToggle, onOpen, onAdjust }: GoalCardProps) {
+export function GoalCard({ goal, view, parentTitle, children, onToggle, onOpen, onAdjust }: GoalCardProps) {
   const { progress } = view
   const noTargetId = useId()
   const noTarget = progress?.max === null
@@ -29,15 +33,25 @@ export function GoalCard({ goal, view, onToggle, onOpen, onAdjust }: GoalCardPro
     </button>
   )
 
+  const notes = (
+    <>
+      {parentTitle === undefined ? null : <p className="m-0 text-footnote text-label-2 wrap-anywhere">Ligada a: {parentTitle}</p>}
+      <GoalNotes view={view} />
+    </>
+  )
+
   if (progress === null) {
     return (
       <Card>
-        <div className="flex items-center gap-1">
-          <GoalCheck goal={goal} onToggle={onToggle} />
-          <div className="min-w-0 flex-1">
-            <div className="flex">{title}</div>
-            <GoalNotes view={view} />
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center gap-1">
+            <GoalCheck goal={goal} onToggle={onToggle} />
+            <div className="min-w-0 flex-1">
+              <div className="flex">{title}</div>
+              {notes}
+            </div>
           </div>
+          {children}
         </div>
       </Card>
     )
@@ -62,7 +76,8 @@ export function GoalCard({ goal, view, onToggle, onOpen, onAdjust }: GoalCardPro
               <span className="font-rounded text-body font-semibold tabular-nums">{progress.text}</span>
             )}
           </div>
-          <GoalNotes view={view} />
+          {notes}
+          {children}
         </div>
       </Card>
     )
@@ -78,7 +93,8 @@ export function GoalCard({ goal, view, onToggle, onOpen, onAdjust }: GoalCardPro
           </div>
           <ProgressBar value={progress.value} max={progress.max} name={goal.title} valueText={progress.text} showValue={false} />
         </div>
-        <GoalNotes view={view} />
+        {notes}
+        {children}
         {onAdjust ? (
           <button
             type="button"

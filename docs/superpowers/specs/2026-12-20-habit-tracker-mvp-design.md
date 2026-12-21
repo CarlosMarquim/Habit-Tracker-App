@@ -163,7 +163,7 @@ hoje (com as mesmas definições de H e tol):
 - **Camadas:** ano (civil), mês (civil) e semana (de segunda a domingo).
 - **Tipos:** concluir (feito ou não) e número (alvo e unidade livre: horas, R$, cursos, vezes).
 - **Progresso das metas de número:** atualizado à mão, exceto nas metas semanais automáticas.
-- **Ligação:** uma meta pode ter uma meta-mãe numa camada acima (semana → mês ou ano; mês → ano). A meta-mãe lista as ligadas a ela e o status de cada uma, mas o progresso dela continua manual.
+- **Ligação:** uma meta pode ter uma meta-mãe numa camada acima (semana → mês ou ano; mês → ano). A meta-mãe lista as ligadas a ela e o status de cada uma, mas o progresso dela continua manual. Os períodos das duas precisam se tocar: ao trocar a camada de uma meta, a ligação que deixou de valer é desfeita, com aviso na folha. Apagar a meta-mãe não apaga as ligadas.
 - **Metas semanais automáticas:** uma meta de número da semana pode ser ligada a um ou mais tipos de bloco.
   - Unidade **horas:** soma a duração realizada dos blocos feitos daqueles tipos na semana.
   - Unidade **vezes:** conta os blocos feitos daqueles tipos.
@@ -171,7 +171,7 @@ hoje (com as mesmas definições de H e tol):
   - **Modo automático:** cada meta ligada guarda se conta `horas` ou `vezes`, e a unidade mostrada segue o modo. Só existe nas metas da semana ligadas a tipos de bloco.
   - Não há ajuste manual. Horas feitas fora da agenda entram como um bloco avulso já marcado como feito, para que o número tenha uma origem só.
 - **Meta de número sem alvo:** nunca fica completa e não mostra aviso de falta.
-- **Fim do período:** as metas não concluídas ficam registradas como não concluídas. Ao abrir a semana ou o mês seguinte, o app oferece trazer as pendentes com um toque.
+- **Fim do período:** as metas não concluídas ficam registradas como não concluídas. Ao abrir a semana ou o mês seguinte, o app oferece trazer as pendentes com um toque. Elas vêm zeradas, e a ligação com a meta-mãe só vem se ela cobrir o novo período. Uma pendente cujo título já existe no período atual não é oferecida.
 
 ### 6.6 Tarefas
 
