@@ -3,8 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7" />
     <title>Habit Tracker</title>
+    <script>
+      // aplica o tema escolhido antes da primeira pintura, para não piscar
+      try { var t = localStorage.getItem("app-theme"); if (t === "dark" || t === "light") { document.documentElement.dataset.theme = t;
+        document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) { m.content = t === "dark" ? "#000000" : "#F2F2F7"; }); } } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
