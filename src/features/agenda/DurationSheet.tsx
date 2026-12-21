@@ -49,7 +49,7 @@ function OpenDurationSheet({ block, type, onSave, onUnmark, onClose }: DurationS
         onSubmit={(e) => {
           e.preventDefault()
           if (minutes === null) return setError('Use só números.')
-          if (minutes === 0) return
+          if (minutes === 0) return setError('Informe pelo menos 1 minuto.')
           if (minutes !== actual) onSave(minutes)
           onClose()
         }}

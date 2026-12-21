@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 
+/** Listas contam como conjuntos: ordem e repetições não valem. Não serve para campo em que a ordem importa. */
 const sameValue = (a: unknown, b: unknown) =>
   Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((item) => b.includes(item)) : a === b
 

@@ -248,6 +248,21 @@ describe('marcar', () => {
     await waitFor(() => expect(noBanco('b@2026-12-23')).toMatchObject({ done: false, actualMinutes: null }))
   })
 
+  it('com 0 minutos, Salvar fica desligado e Enter explica em vez de ignorar', async () => {
+    abrir()
+    await copiada()
+    const quarta = await dia('Quarta, 23')
+    await userEvent.click(marca(quarta, /^Treino/))
+    await waitFor(() => expect(marca(quarta, /^Treino/)).toBeChecked())
+    await userEvent.click(marca(quarta, /^Treino/))
+    const campo = within(folha('Duração realizada')!).getByRole('textbox', { name: 'Minutos' })
+    await userEvent.clear(campo)
+    await userEvent.type(campo, '0')
+    expect(botao('Salvar')).toBeDisabled()
+    await userEvent.type(campo, '{Enter}')
+    expect(within(folha('Duração realizada')!).getByText('Informe pelo menos 1 minuto.')).toBeInTheDocument()
+  })
+
   it('marcar um bloco apagado em outro aparelho avisa, relê e não o traz de volta', async () => {
     abrir({ weeks: [copia(ATUAL)] })
     const quarta = await dia('Quarta, 23')

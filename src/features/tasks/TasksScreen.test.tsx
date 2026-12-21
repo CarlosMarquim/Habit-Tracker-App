@@ -120,6 +120,13 @@ describe('lista', () => {
     expect(screen.getByText('Nada anotado. Toque no + para tirar uma tarefa da cabeça.')).toBeInTheDocument()
   })
 
+  it('sem tarefas no computador, o texto aponta o botão da lateral, não um +', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(min-width: 1024px)', addEventListener: () => {}, removeEventListener: () => {} }))
+    abrir([])
+    expect(screen.getByText('Nada anotado. Use o botão “Anotar tarefa” para tirar uma tarefa da cabeça.')).toBeInTheDocument()
+    expect(screen.queryByText(/Toque no \+/)).toBeNull()
+  })
+
   it('se a lista não carrega, oferece tentar de novo', async () => {
     banco = uma
     vi.mocked(listTasks).mockRejectedValueOnce(new Error('sem rede'))

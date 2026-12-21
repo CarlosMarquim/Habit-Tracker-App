@@ -30,6 +30,7 @@ describe('useToday', () => {
   it.each([
     ['visibilitychange', () => document.dispatchEvent(new Event('visibilitychange'))],
     ['pageshow', () => window.dispatchEvent(new Event('pageshow'))],
+    ['focus', () => window.dispatchEvent(new Event('focus'))],
   ])('atualiza ao voltar a ficar visível depois de horas em segundo plano (%s)', (_nome, voltar) => {
     const { result } = renderHook(() => useToday())
     vi.setSystemTime(new Date(2026, 11, 24, 9, 0))

@@ -4,7 +4,7 @@ import { today, type CalendarDate } from '../domain/dates'
 
 /**
  * Guarda o que `read` tira do relógio e lê de novo na próxima virada. Também relê quando o app volta
- * a aparecer: em segundo plano o iPhone congela os timers. `read` e `nextChange` ficam fora do componente.
+ * a aparecer ou a janela volta a ter foco: em segundo plano o iPhone congela os timers, e o computador pode dormir. `read` e `nextChange` ficam fora do componente.
  */
 function useClock(read: () => string, nextChange: (now: Date) => Date): string {
   const [value, setValue] = useState(read)
@@ -20,10 +20,12 @@ function useClock(read: () => string, nextChange: (now: Date) => Date): string {
     check()
     document.addEventListener('visibilitychange', check)
     window.addEventListener('pageshow', check)
+    window.addEventListener('focus', check) // no computador, voltar à janela depois de o aparelho dormir
     return () => {
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', check)
       window.removeEventListener('pageshow', check)
+      window.removeEventListener('focus', check)
     }
   }, [read, nextChange])
 
@@ -39,7 +41,7 @@ function readNow(): Time {
 }
 const nextMinute = (now: Date) => new Date((Math.floor(now.getTime() / 60_000) + 1) * 60_000)
 
-/** A data de hoje no aparelho. Muda à meia-noite e quando o app volta a ficar visível. */
+/** A data de hoje no aparelho. Muda à meia-noite e quando o app volta a ficar visível ou a ter foco. */
 export function useToday(): CalendarDate {
   return useClock(readToday, nextMidnight)
 }

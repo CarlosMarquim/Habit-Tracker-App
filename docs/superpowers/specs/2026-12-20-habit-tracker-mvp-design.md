@@ -63,7 +63,7 @@ O criador deixou a decisão técnica com o Claude, pedindo a melhor qualidade po
 
 O **Expo (React Native)** foi descartado porque a versão web, que é o produto principal agora, é a parte mais fraca dele. Para as lojas, o caminho é o **Capacitor**, que empacota o app da abordagem B sem reescrevê-lo.
 
-**Stack:** React + TypeScript + Vite · Tailwind CSS v4 + componentes próprios do design system Lume (seção 7; Radix nas folhas e nos diálogos; ícones Lucide) · Motion · Supabase (Auth + Postgres com RLS) · TanStack Query com persistência e fila de mutações offline · vite-plugin-pwa · React Router · date-fns (locale pt-BR, semana começando na segunda) · Vercel · Vitest + Playwright · Capacitor (no futuro, para as lojas).
+**Stack:** React + TypeScript + Vite · Tailwind CSS v4 + componentes próprios do design system Lume (seção 7; Radix nas folhas e nos diálogos; ícones Lucide) · animações em CSS do design system Lume · Supabase (Auth + Postgres com RLS) · TanStack Query com persistência e fila de mutações offline · vite-plugin-pwa · React Router · Vercel · Vitest + Playwright · Capacitor (no futuro, para as lojas).
 
 ## 6. Comportamento
 

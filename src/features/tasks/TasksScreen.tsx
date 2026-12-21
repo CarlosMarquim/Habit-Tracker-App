@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { useMediaQuery } from '../../app/useMediaQuery'
 import { useToday } from '../../app/useToday'
 import type { TaskPatch } from '../../data/tasks'
 import { completedLabel } from '../../domain/format'
@@ -15,6 +16,8 @@ import { useTasks } from './useTasks'
 
 export function TasksScreen() {
   const today = useToday()
+  // Sem o botão flutuante (+), quem anota é o botão da lateral.
+  const wide = useMediaQuery('(min-width: 1024px)')
   const { query, tasks, complete, reopen } = useTasks()
   const [editing, setEditing] = useState<{ task: Task; unsaved?: TaskPatch } | null>(null)
   /** Edições que falharam com a folha já fechada, por tarefa. */
@@ -46,7 +49,7 @@ export function TasksScreen() {
     <>
       <ScreenHeader title="Tarefas" />
       <QueryBoundary queries={[query]} skeleton={<Skeleton variant="lista" />}>
-        {tasks.length === 0 ? <EmptyState icon="tarefas" text="Nada anotado. Toque no + para tirar uma tarefa da cabeça." /> : null}
+        {tasks.length === 0 ? <EmptyState icon="tarefas" text={wide ? 'Nada anotado. Use o botão “Anotar tarefa” para tirar uma tarefa da cabeça.' : 'Nada anotado. Toque no + para tirar uma tarefa da cabeça.'} /> : null}
         {TASK_GROUP_ORDER.map((group) =>
           group === 'done' ? null : (
             <TaskGroupSection key={group} group={group} tasks={groups[group]} today={today} onComplete={complete} onOpen={open} />
