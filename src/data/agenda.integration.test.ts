@@ -14,6 +14,8 @@ import {
   saveBlockType,
   saveWeekBlock,
   saveWeekCopy,
+  updateBaseBlock,
+  updateBlockType,
 } from './agenda'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 import type { BlockType } from './records'
@@ -80,6 +82,31 @@ describe('agenda (banco real)', () => {
 
     await deleteBaseBlock(a.db, early.id)
     expect((await listBaseBlocks(a.db)).map((x) => x.id)).toEqual([earlier.id, late.id])
+  })
+
+  it('atualizar tipo e bloco muda só os campos enviados e não recria o que foi apagado', async () => {
+    const type = makeType()
+    const other = makeType({ name: 'Estudo' })
+    await saveBlockType(a.db, type)
+    await saveBlockType(a.db, other)
+    await updateBlockType(a.db, type.id, { name: 'Natação' })
+    await updateBlockType(a.db, type.id, { color: 'musgo' })
+    expect((await listBlockTypes(a.db)).find((t) => t.id === type.id)).toEqual({ id: type.id, name: 'Natação', color: 'musgo' })
+
+    const block = makeBase(type.id, { detail: 'Piscina' })
+    await saveBaseBlock(a.db, block)
+    await updateBaseBlock(a.db, block.id, { weekday: 5, start: '07:00' })
+    await updateBaseBlock(a.db, block.id, { detail: null, typeId: other.id, end: '08:00' })
+    expect(await listBaseBlocks(a.db)).toEqual([
+      { id: block.id, weekday: 5, start: '07:00', end: '08:00', detail: null, typeId: other.id },
+    ])
+
+    await deleteBaseBlock(a.db, block.id)
+    await updateBaseBlock(a.db, block.id, { weekday: 1 })
+    expect(await listBaseBlocks(a.db)).toEqual([])
+    await deleteBlockType(a.db, type.id)
+    await updateBlockType(a.db, type.id, { name: 'De volta' })
+    expect((await listBlockTypes(a.db)).map((t) => t.id)).toEqual([other.id])
   })
 
   it('tipo em uso não pode ser apagado', async () => {

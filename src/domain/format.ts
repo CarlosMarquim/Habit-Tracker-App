@@ -1,4 +1,4 @@
-import { dayOfWeek, diffDays, weekDays, type CalendarDate } from './dates'
+import { dayOfWeek, diffDays, weekDays, type CalendarDate, type Weekday } from './dates'
 import type { GoalLayer } from './goals'
 
 const WEEKDAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo']
@@ -18,6 +18,16 @@ function parts(date: CalendarDate): { year: number; month: number; day: number }
 
 function weekdayName(date: CalendarDate): string {
   return WEEKDAYS[dayOfWeek(date) - 1]
+}
+
+/** 'Segunda' */
+export function weekdayTitle(weekday: Weekday): string {
+  return capitalize(WEEKDAYS[weekday - 1])
+}
+
+/** 'Seg' */
+export function shortWeekday(weekday: Weekday): string {
+  return weekdayTitle(weekday).slice(0, 3)
 }
 
 /** 'D de mês', com o ano se for diferente do de `today`. */

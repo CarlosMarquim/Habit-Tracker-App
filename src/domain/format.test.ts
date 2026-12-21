@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  completedLabel, dayAndMonth, dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, weekRange,
+  completedLabel, dayAndMonth, dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, shortWeekday, weekdayTitle, weekRange,
 } from './format'
 
 describe('textos de data', () => {
@@ -68,6 +68,14 @@ describe('números e minutos', () => {
     expect(formatMinutes(120)).toBe('2 h')
     expect(formatMinutes(90)).toBe('1 h 30')
     expect(formatMinutes(0)).toBe('0 min')
+  })
+})
+
+describe('nome do dia da semana', () => {
+  it('com maiúscula, inteiro ou curto', () => {
+    expect(weekdayTitle(1)).toBe('Segunda')
+    expect(weekdayTitle(7)).toBe('Domingo')
+    expect(([1, 2, 3, 4, 5, 6, 7] as const).map(shortWeekday)).toEqual(['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'])
   })
 })
 

@@ -12,6 +12,8 @@ export interface OptimisticSpec<V> {
   apply: (qc: QueryClient, vars: V) => void
   /** Prefixos das consultas afetadas. */
   keys: QueryKey[]
+  /** Erro que a própria tela explica: desfaz do mesmo jeito, mas sem o aviso geral. */
+  explained?: (error: unknown) => boolean
 }
 
 /** Gravações de um escopo, da primeira até não sobrar nenhuma pendente. */
@@ -45,7 +47,7 @@ function rebuild(qc: QueryClient, { baseline, writes }: Queue): void {
  * Gravação que aparece na tela antes de o banco responder. Os avisos ficam nas opções do useMutation
  * (e não no mutate) porque precisam rodar mesmo se o componente já saiu da tela.
  */
-export function useOptimistic<V>({ scope, mutate, apply, keys }: OptimisticSpec<V>): {
+export function useOptimistic<V>({ scope, mutate, apply, keys, explained }: OptimisticSpec<V>): {
   run(vars: V): void
   runAsync(vars: V): Promise<void>
   pending: boolean
@@ -86,13 +88,13 @@ export function useOptimistic<V>({ scope, mutate, apply, keys }: OptimisticSpec<
       queue.writes.push(write)
       return { queue, write }
     },
-    onError: (_error, _vars, context) => {
+    onError: (error, _vars, context) => {
       // Se o cache foi esvaziado (troca de conta), a fila já não é a atual: não traz de volta dados antigos.
       if (context && queues.get(scope) === context.queue && pendingInScope() > 0) {
         context.queue.writes = context.queue.writes.filter((write) => write !== context.write)
         rebuild(queryClient, context.queue)
       }
-      toast.show({ message: 'Não deu para salvar. Tente de novo.', icon: 'fechar' })
+      if (!explained?.(error)) toast.show({ message: 'Não deu para salvar. Tente de novo.', icon: 'fechar' })
     },
     onSettled: (_data, _error, _vars, context) => {
       if (!context || queues.get(scope) !== context.queue || pendingInScope() > 1) return

@@ -79,6 +79,16 @@ export function baseBlockToRow(block: BaseBlock): BaseBlockRow {
   }
 }
 
+export function baseBlockPatchToRow(patch: Partial<Omit<BaseBlock, 'id'>>): Partial<BaseBlockRow> {
+  const row: Partial<BaseBlockRow> = {}
+  if (patch.weekday !== undefined) row.weekday = patch.weekday
+  if (patch.start !== undefined) row.start_time = patch.start
+  if (patch.end !== undefined) row.end_time = patch.end
+  if (patch.typeId !== undefined) row.type_id = patch.typeId
+  if (patch.detail !== undefined) row.detail = patch.detail
+  return row
+}
+
 export function weekBlockFromRow(row: WeekBlockRow): WeekBlock {
   return {
     id: row.id,

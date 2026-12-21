@@ -3,6 +3,7 @@ import type { BaseBlock, StoredWeek, WeekBlock } from '../domain/agenda'
 import type { CalendarDate } from '../domain/dates'
 import {
   baseBlockFromRow,
+  baseBlockPatchToRow,
   baseBlockToRow,
   blockTypeFromRow,
   blockTypeToRow,
@@ -29,8 +30,18 @@ export async function listBlockTypes(db: SupabaseClient): Promise<BlockType[]> {
   return (data as BlockTypeRow[]).map(blockTypeFromRow)
 }
 
+/** Os campos que mudam depois de o tipo existir. */
+export type BlockTypePatch = Partial<Omit<BlockType, 'id'>>
+
+/** Cria o tipo. Repetir com o mesmo id não cria outro. */
 export async function saveBlockType(db: SupabaseClient, type: BlockType): Promise<void> {
   const { error } = await db.from('block_types').upsert(blockTypeToRow(type))
+  if (error) throw error
+}
+
+/** Grava só os campos que vieram. Se o tipo já foi apagado em outro aparelho, não o traz de volta. */
+export async function updateBlockType(db: SupabaseClient, id: string, patch: BlockTypePatch): Promise<void> {
+  const { error } = await db.from('block_types').update(patch).eq('id', id)
   if (error) throw error
 }
 
@@ -53,8 +64,18 @@ export async function listBaseBlocks(db: SupabaseClient): Promise<BaseBlock[]> {
   return (data as BaseBlockRow[]).map(baseBlockFromRow)
 }
 
+/** Os campos que mudam depois de o bloco existir. */
+export type BaseBlockPatch = Partial<Omit<BaseBlock, 'id'>>
+
+/** Cria o bloco. Repetir com o mesmo id não cria outro. */
 export async function saveBaseBlock(db: SupabaseClient, block: BaseBlock): Promise<void> {
   const { error } = await db.from('base_blocks').upsert(baseBlockToRow(block))
+  if (error) throw error
+}
+
+/** Grava só os campos que vieram. Se o bloco já foi apagado em outro aparelho, não o traz de volta. */
+export async function updateBaseBlock(db: SupabaseClient, id: string, patch: BaseBlockPatch): Promise<void> {
+  const { error } = await db.from('base_blocks').update(baseBlockPatchToRow(patch)).eq('id', id)
   if (error) throw error
 }
 

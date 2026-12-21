@@ -134,13 +134,13 @@ hoje (com as mesmas definições de H e tol):
 - **Tipo de bloco:** nome e cor, criados pelo usuário (Faculdade, Estudo, Treino, Jiu-jitsu, Trabalho). O tipo é o elo com as metas de horas (6.5). Um tipo em uso não pode ser apagado, só renomeado ou recolorido.
 - **Bloco:** tipo, detalhe opcional (o recheio, como "Corrida + Natação" ou "Aula do curso"), início e fim no mesmo dia.
 - **Rotina base:** **uma só**, com os blocos de cada dia da semana, que se repetem toda semana. Quando a vida muda (as aulas voltam, começam as férias), o usuário a edita.
-- **Semana:** enquanto ninguém mexe nela, mostra a rotina base atual. Ela vira uma **cópia própria** quando é editada (inclusive ao marcar um bloco) ou quando começa, o que vier primeiro.
+- **Semana:** enquanto ninguém mexe nela, mostra a rotina base atual. Ela vira uma **cópia própria** quando é editada (inclusive ao marcar um bloco) ou quando começa, o que vier primeiro. Rotina base vazia não vira cópia: sem nenhum bloco nela, a semana continua acompanhando a rotina.
 
 **Efeito de editar a rotina base**
-- Nunca muda a semana atual nem as passadas.
+- Nunca muda a semana atual **sozinha**, nem as passadas. Enquanto nenhum bloco da semana atual tiver sido feito, o app oferece refazê-la.
 - Vale para as semanas futuras que ainda não foram mexidas.
 - **Limitação aceita:** uma semana passada que nunca foi aberta é copiada da rotina base atual na primeira vez que for vista.
-- Semanas futuras já planejadas mantêm o plano. O app avisa quais são e oferece refazer cada uma a partir da nova rotina, o que descarta os ajustes dela.
+- Semanas futuras já planejadas mantêm o plano. O app avisa quais são (e a atual, no caso acima) e oferece refazer cada uma a partir da nova rotina, com confirmação, o que descarta os ajustes dela.
 
 **O que dá para editar**
 - Na semana atual e nas futuras: preencher ou trocar o detalhe de um bloco, trocar o tipo, mudar o horário ou o dia, remover um bloco só daquela semana e adicionar blocos avulsos (compromissos pontuais).

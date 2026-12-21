@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router'
 import { signOut } from '../auth/auth'
 import { supabase } from '../data/supabase'
+import { BaseRoutineScreen } from '../features/agenda/BaseRoutineScreen'
+import { BlockTypesScreen } from '../features/agenda/BlockTypesScreen'
 import { HabitsScreen } from '../features/habits/HabitsScreen'
 import { AddTaskProvider } from '../features/tasks/AddTaskProvider'
 import { TasksScreen } from '../features/tasks/TasksScreen'
@@ -19,9 +21,9 @@ export function AppRoutes() {
           <Route index element={<TodayScreen />} />
           <Route path="tarefas" element={<TasksScreen />} />
           <Route path="habitos" element={<HabitsScreen />} />
-          <Route path="agenda" element={<Placeholder title="Agenda" icon="agenda" text="Sua semana vai aparecer aqui." />} />
-          <Route path="agenda/rotina" element={<Placeholder title="Rotina base" icon="repetir" text="Sua rotina vai aparecer aqui." backTo="/agenda" />} />
-          <Route path="agenda/tipos" element={<Placeholder title="Tipos de bloco" icon="agenda" text="Seus tipos de bloco vão aparecer aqui." backTo="/agenda" />} />
+          <Route path="agenda" element={<Placeholder title="Agenda" icon="agenda" text="Sua semana vai aparecer aqui." link={{ label: 'Rotina base', to: '/agenda/rotina' }} />} />
+          <Route path="agenda/rotina" element={<BaseRoutineScreen />} />
+          <Route path="agenda/tipos" element={<BlockTypesScreen />} />
           <Route path="metas" element={<Placeholder title="Metas" icon="metas" text="Suas metas vão aparecer aqui." />} />
         </Route>
         <Route element={<Shell tabBar={false} />}>
@@ -41,14 +43,15 @@ interface PlaceholderProps {
   icon: IconName
   text: string
   backTo?: string
+  link?: { label: string; to: string }
 }
 
-function Placeholder({ title, icon, text, backTo }: PlaceholderProps) {
+function Placeholder({ title, icon, text, backTo, link }: PlaceholderProps) {
   const navigate = useNavigate()
   return (
     <>
       <ScreenHeader title={title} onBack={backTo ? () => void navigate(backTo) : undefined} />
-      <EmptyState icon={icon} text={text} />
+      <EmptyState icon={icon} text={text} actionLabel={link?.label} onAction={link && (() => void navigate(link.to))} />
     </>
   )
 }

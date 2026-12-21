@@ -1,11 +1,14 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { cx } from './classes'
+import type { CategoryColor } from './ColorSwatches'
 import { Icon, type IconName } from './Icon'
 
 export interface ListRowProps {
   title: string
   subtitle?: string
   icon?: IconName
+  /** Bolinha da cor da categoria, antes do título. */
+  dot?: CategoryColor
   chevron?: boolean
   /** Ação ou valor à direita (botão, chave, texto). Nunca encolhe. */
   trailing?: ReactNode
@@ -18,7 +21,7 @@ export interface ListRowProps {
   className?: string
 }
 
-export function ListRow({ title, subtitle, icon, chevron, trailing, onClick, disabled, dragHandle, dragging, onMove, handleProps, className }: ListRowProps) {
+export function ListRow({ title, subtitle, icon, dot, chevron, trailing, onClick, disabled, dragHandle, dragging, onMove, handleProps, className }: ListRowProps) {
   const content = (
     <>
       {icon ? (
@@ -26,7 +29,8 @@ export function ListRow({ title, subtitle, icon, chevron, trailing, onClick, dis
           <Icon name={icon} size={22} />
         </span>
       ) : null}
-      <span className="lm-item__body">
+      {dot ? <span className="size-3.5 flex-none rounded-full" style={{ background: `var(--cat-${dot})` }} aria-hidden="true" /> : null}
+      <span className="lm-item__body wrap-anywhere">
         <span className="lm-item__title">{title}</span>
         {subtitle ? <span className="lm-item__sub">{subtitle}</span> : null}
       </span>

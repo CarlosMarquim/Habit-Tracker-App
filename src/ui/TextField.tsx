@@ -9,7 +9,7 @@ export interface TextFieldProps {
   hint?: string
   error?: string
   disabled?: boolean
-  type?: 'text' | 'email' | 'number'
+  type?: 'text' | 'email' | 'number' | 'time'
   inputMode?: HTMLAttributes<HTMLInputElement>['inputMode']
   autoComplete?: string
   autoFocus?: boolean

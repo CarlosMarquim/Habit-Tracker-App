@@ -1,0 +1,168 @@
+import { useId, useState } from 'react'
+import { QueryBoundary } from '../../app/QueryBoundary'
+import { isValidBlockTime, type Time } from '../../domain/agenda'
+import type { Weekday } from '../../domain/dates'
+import { shortWeekday } from '../../domain/format'
+import { newId } from '../../lib/id'
+import { Button } from '../../ui/Button'
+import { ChipGroup } from '../../ui/ChipGroup'
+import { Sheet } from '../../ui/Sheet'
+import { Skeleton } from '../../ui/Skeleton'
+import { TextField } from '../../ui/TextField'
+import { BlockTypeSheet } from './BlockTypeSheet'
+import { suggestedColor, useBlockTypes } from './useRoutine'
+import { useSheetWrite, type SheetWrite } from './useSheetWrite'
+
+export interface BlockDraft {
+  /** Vazio enquanto nenhum tipo foi escolhido. Em `onSubmit` é sempre um tipo que já está no banco. */
+  typeId: string
+  detail: string | null
+  day: Weekday
+  start: Time
+  end: Time
+}
+
+export interface BlockSheetProps {
+  open: boolean
+  title: string
+  /** Só vale ao abrir. Com `typeId`, é um bloco que já existe. */
+  initial: BlockDraft | null
+  /**
+   * Devolver a promessa da gravação faz a folha esperar por ela. Se falhar, a folha continua aberta com o
+   * que foi preenchido; o aviso fica com quem grava. Se der certo, a folha chama `onClose`.
+   */
+  onSubmit: (draft: BlockDraft) => void | Promise<void>
+  onRemove?: () => void | Promise<void>
+  removeLabel?: string
+  onClose: () => void
+}
+
+const SUGGESTED_TYPES = ['Faculdade', 'Trabalho', 'Estudo', 'Treino']
+const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
+const DETAIL_MAX = 100
+const NEW_BLOCK: BlockDraft = { typeId: '', detail: null, day: 1, start: '08:00', end: '09:00' }
+
+/** Folha de criar e de editar bloco (BlocoAdicionar, BlocoEditar), da rotina base e da semana. */
+export function BlockSheet({ open, ...props }: BlockSheetProps) {
+  return open ? <OpenBlockSheet {...props} /> : null
+}
+
+function OpenBlockSheet({ title, onClose, ...form }: Omit<BlockSheetProps, 'open'>) {
+  const formId = useId()
+  const { query } = useBlockTypes()
+  const { busy, run } = useSheetWrite(onClose)
+  const editing = !!form.initial?.typeId
+  return (
+    <Sheet
+      title={title}
+      open
+      onClose={onClose}
+      saveForm={editing ? formId : undefined}
+      saveLabel={busy === 'save' ? 'Salvando...' : 'Salvar'}
+      saveDisabled={busy !== null}
+    >
+      {/* Sem a lista carregada não dá para saber se a pessoa já tem tipos ou se é hora de sugerir. */}
+      <QueryBoundary queries={[query]} skeleton={<Skeleton variant="lista" />}>
+        <BlockForm {...form} formId={formId} editing={editing} busy={busy} run={run} />
+      </QueryBoundary>
+    </Sheet>
+  )
+}
+
+interface BlockFormProps extends Omit<BlockSheetProps, 'open' | 'title' | 'onClose'>, SheetWrite {
+  formId: string
+  editing: boolean
+}
+
+function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco', formId, editing, busy, run }: BlockFormProps) {
+  const { types, saveType } = useBlockTypes()
+  const [draft, setDraft] = useState(initial ?? NEW_BLOCK)
+  const [errors, setErrors] = useState<{ type?: string; time?: string }>({})
+  const [creatingType, setCreatingType] = useState(false)
+  // As sugestões têm id fixo: se o tipo foi criado e o bloco falhou, tentar de novo usa o mesmo tipo.
+  const [suggestions] = useState(() => SUGGESTED_TYPES.map((name) => ({ id: newId(), name })))
+
+  const suggesting = types.every((type) => suggestions.some((s) => s.id === type.id))
+  const options = suggesting ? suggestions : types
+
+  function change(patch: Partial<BlockDraft>) {
+    setDraft((current) => ({ ...current, ...patch }))
+    setErrors({})
+  }
+
+  function submit() {
+    const found: typeof errors = {}
+    if (!options.some((option) => option.id === draft.typeId)) found.type = 'Escolha um tipo de bloco.'
+    if (draft.start === '' || draft.end === '') found.time = 'Preencha o início e o fim.'
+    else if (!isValidBlockTime(draft.start, draft.end)) found.time = 'O fim precisa ser depois do início.'
+    setErrors(found)
+    if (found.type || found.time) return
+
+    const suggestion = types.some((type) => type.id === draft.typeId) ? undefined : suggestions.find((s) => s.id === draft.typeId)
+    void run('save', async () => {
+      if (suggestion) await saveType({ create: { ...suggestion, color: suggestedColor(types) } })
+      await onSubmit({ ...draft, detail: draft.detail?.trim() || null })
+    })
+  }
+
+  return (
+    <>
+      <form
+        id={formId}
+        className="grid gap-4"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault()
+          submit()
+        }}
+      >
+        <div className="grid gap-1">
+          <div className="flex items-center justify-between gap-3">
+            <p className="m-0 text-footnote text-label-2">Tipo de bloco</p>
+            <button type="button" className="lm-textbtn lm-textbtn--strong text-subhead" disabled={busy !== null} onClick={() => setCreatingType(true)}>
+              Novo tipo
+            </button>
+          </div>
+          <ChipGroup
+            label="Tipo de bloco"
+            options={options.map((option) => ({ value: option.id, label: option.name }))}
+            value={draft.typeId}
+            disabled={busy !== null}
+            onChange={(typeId) => change({ typeId })}
+          />
+          {errors.type ? <p role="alert" className="m-0 mt-1 text-footnote font-medium text-label">{errors.type}</p> : null}
+        </div>
+        <TextField
+          label="Detalhe"
+          value={draft.detail ?? ''}
+          placeholder="Ex.: Corrida + Natação"
+          maxLength={DETAIL_MAX}
+          disabled={busy !== null}
+          autoComplete="off"
+          onChange={(detail) => change({ detail })}
+        />
+        <div className="grid gap-2">
+          <p className="m-0 text-footnote text-label-2">Dia</p>
+          <ChipGroup
+            label="Dia"
+            options={WEEKDAYS.map((day) => ({ value: String(day), label: shortWeekday(day) }))}
+            value={String(draft.day)}
+            disabled={busy !== null}
+            onChange={(day) => change({ day: Number(day) as Weekday })}
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <TextField label="Início" type="time" value={draft.start} disabled={busy !== null} onChange={(start) => change({ start })} />
+          <TextField label="Fim" type="time" value={draft.end} error={errors.time} disabled={busy !== null} onChange={(end) => change({ end })} />
+        </div>
+        {editing ? null : <Button type="submit" size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null}>Adicionar bloco</Button>}
+      </form>
+      {onRemove ? (
+        <Button variant="destructive" fullWidth loading={busy === 'remove'} loadingLabel="Removendo..." disabled={busy !== null} onClick={() => void run('remove', onRemove)}>
+          {removeLabel}
+        </Button>
+      ) : null}
+      <BlockTypeSheet open={creatingType} type={null} onCreated={(type) => change({ typeId: type.id })} onClose={() => setCreatingType(false)} />
+    </>
+  )
+}
