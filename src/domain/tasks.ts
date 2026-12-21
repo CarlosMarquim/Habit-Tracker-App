@@ -52,3 +52,10 @@ export function urgentTasks(tasks: Task[], today: CalendarDate): Task[] {
   const groups = groupTasks(tasks, today)
   return [...groups.overdue, ...groups.today, ...groups.tomorrow]
 }
+
+/** As pendentes que vencem de `from` a `to`, com as duas pontas, por prazo. */
+export function tasksDueBetween(tasks: Task[], from: CalendarDate, to: CalendarDate): Task[] {
+  return tasks
+    .filter((task) => task.completedOn === null && task.due !== null && task.due >= from && task.due <= to)
+    .sort(compareByDue)
+}

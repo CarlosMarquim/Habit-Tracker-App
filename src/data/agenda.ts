@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import type { BaseBlock, StoredWeek, WeekBlock } from '../domain/agenda'
-import type { CalendarDate } from '../domain/dates'
+import { materializeWeek, type BaseBlock, type StoredWeek, type WeekBlock } from '../domain/agenda'
+import { weekStart, type CalendarDate } from '../domain/dates'
 import {
   baseBlockFromRow,
   baseBlockPatchToRow,
@@ -8,6 +8,7 @@ import {
   blockTypeFromRow,
   blockTypeToRow,
   weekBlockFromRow,
+  weekBlockPatchToRow,
   weekBlockToRow,
 } from './mappers'
 import type { BlockType } from './records'
@@ -156,10 +157,16 @@ export async function listStoredWeeksFrom(
   }))
 }
 
+/** Grava blocos inteiros. Com `ignoreDuplicates`, os que já existem ficam como estão. */
+async function upsertWeekBlocks(db: SupabaseClient, blocks: WeekBlock[], ignoreDuplicates = false): Promise<void> {
+  if (blocks.length === 0) return
+  const { error } = await db.from('week_blocks').upsert(blocks.map(weekBlockToRow), { ignoreDuplicates })
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
+}
+
 /**
- * Grava a cópia de uma semana. A linha em `weeks` é "o primeiro que grava vence", mas os blocos
- * são uma união (`ignoreDuplicates`): um bloco apagado num aparelho pode ser readicionado por
- * outro aparelho desatualizado. A semântica final fica para os planos 4/5.
+ * Cria a semana, se faltar, e acrescenta os blocos que ela ainda não tem. Não confere se um deles foi
+ * apagado em outro aparelho: para a cópia automática, use `ensureWeekCopy`.
  */
 export async function saveWeekCopy(
   db: SupabaseClient,
@@ -167,23 +174,81 @@ export async function saveWeekCopy(
   blocks: WeekBlock[],
 ): Promise<void> {
   await ensureWeek(db, weekStartDate)
-  if (blocks.length === 0) return
-  const { error } = await db
-    .from('week_blocks')
-    .upsert(blocks.map(weekBlockToRow), { ignoreDuplicates: true })
-  if (error) throw error
+  await upsertWeekBlocks(db, blocks, true)
 }
 
 /**
- * Grava um bloco da semana. Numa semana ainda sem cópia, cria uma cópia só com este bloco.
- * Quem chama deve chamar `saveWeekCopy(materializeWeek(...))` antes do primeiro `saveWeekBlock`
- * de uma semana; uma fila offline precisa reproduzir os dois, nessa ordem.
+ * Cria a cópia da semana a partir da rotina. Uma semana que já existe no banco nunca é copiada de novo,
+ * mesmo vazia: um bloco apagado em outro aparelho não volta. Rotina vazia não vira cópia.
+ *
+ * São duas gravações (a semana, depois todos os blocos de uma vez). Se a segunda falhar, a semana vazia é
+ * apagada, para a próxima tentativa copiar de novo. Se nem isso der, porque a conexão caiu, ela fica
+ * guardada sem blocos: a tela avisa e oferece `refillEmptyWeek`.
+ */
+export async function ensureWeekCopy(db: SupabaseClient, weekStartDate: CalendarDate, base: BaseBlock[]): Promise<void> {
+  if (base.length === 0) return
+  // O banco só devolve a linha para quem a criou: dois aparelhos ao mesmo tempo não copiam os dois.
+  const { data, error } = await db
+    .from('weeks')
+    .upsert({ week_start: weekStartDate }, { ignoreDuplicates: true })
+    .select('week_start')
+  if (error) throw error
+  if (data.length === 0) return
+  try {
+    await upsertWeekBlocks(db, materializeWeek(weekStartDate, base), true)
+  } catch (failure) {
+    await deleteEmptyWeek(db, weekStartDate).catch(() => {}) // vale o erro original
+    throw failure
+  }
+}
+
+/** Relê antes: os blocos podem ter entrado e só a resposta ter se perdido. */
+async function deleteEmptyWeek(db: SupabaseClient, weekStartDate: CalendarDate): Promise<void> {
+  const week = await getStoredWeek(db, weekStartDate)
+  if (week?.blocks.length === 0) await deleteWeek(db, weekStartDate)
+}
+
+/** Traz a rotina para uma semana guardada sem nenhum bloco. Se ela já tem algum no banco, não faz nada. */
+export async function refillEmptyWeek(db: SupabaseClient, weekStartDate: CalendarDate, base: BaseBlock[]): Promise<void> {
+  const week = await getStoredWeek(db, weekStartDate)
+  if (week && week.blocks.length > 0) return
+  await saveWeekCopy(db, weekStartDate, materializeWeek(weekStartDate, base))
+}
+
+/**
+ * Troca os blocos da semana por outros, só se nenhum foi feito (confere no banco na hora). Grava os novos
+ * primeiro: se cair no meio, sobram blocos, nunca faltam, e repetir a troca limpa. Só apaga os que foram
+ * lidos e continuam por fazer, então o que outro aparelho criar ou marcar nesse meio-tempo fica.
+ */
+export async function replaceWeek(db: SupabaseClient, weekStartDate: CalendarDate, blocks: WeekBlock[]): Promise<void> {
+  const week = await getStoredWeek(db, weekStartDate)
+  if (week?.blocks.some((block) => block.done)) throw new WeekHasDoneBlocksError()
+  await ensureWeek(db, weekStartDate)
+  await upsertWeekBlocks(db, blocks)
+
+  const kept = new Set(blocks.map((block) => block.id))
+  const old = (week?.blocks ?? []).map((block) => block.id).filter((id) => !kept.has(id))
+  if (old.length === 0) return
+  const { error } = await db.from('week_blocks').delete().in('id', old).eq('done', false)
+  if (error) throw error
+}
+
+/** Os campos que mudam depois de o bloco existir. */
+export type WeekBlockPatch = Partial<Omit<WeekBlock, 'id' | 'origin'>>
+
+/**
+ * Cria um bloco da semana. Repetir com o mesmo id não cria outro. Numa semana ainda sem cópia, quem chama
+ * deve chamar `ensureWeekCopy` antes; senão a semana fica só com este bloco.
  */
 export async function saveWeekBlock(db: SupabaseClient, block: WeekBlock): Promise<void> {
-  const row = weekBlockToRow(block)
-  await ensureWeek(db, row.week_start)
-  const { error } = await db.from('week_blocks').upsert(row)
-  if (error) throw error
+  await ensureWeek(db, weekStart(block.date))
+  await upsertWeekBlocks(db, [block])
+}
+
+/** Grava só os campos que vieram. Se o bloco já foi apagado em outro aparelho, não o traz de volta. */
+export async function updateWeekBlock(db: SupabaseClient, id: string, patch: WeekBlockPatch): Promise<void> {
+  const { error } = await db.from('week_blocks').update(weekBlockPatchToRow(patch)).eq('id', id)
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
 export async function deleteWeekBlock(db: SupabaseClient, id: string): Promise<void> {

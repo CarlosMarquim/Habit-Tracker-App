@@ -99,6 +99,8 @@ describe('cópia e refazer a semana', () => {
     expect(weeksToOfferRedo([futura, atual, passada], '2026-12-23')).toEqual(['2026-12-21', '2026-12-28'])
     expect(weeksToOfferRedo([atualComFeito, passada], '2026-12-23')).toEqual([])
     expect(weeksToOfferRedo([], '2026-12-23')).toEqual([])
+    const futuraComFeito = { ...futura, blocks: atualComFeito.blocks } // refazer seria recusado
+    expect(weeksToOfferRedo([futuraComFeito, atual], '2026-12-23')).toEqual(['2026-12-21'])
   })
 
   it('só repete a semana passada se ela tem blocos e a atual não tem feito', () => {

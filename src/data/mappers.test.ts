@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   baseBlockFromRow, baseBlockToRow, blockTypeFromRow, blockTypeToRow, doneIndexFromRows,
   goalFromRow, goalToRow, habitFromRow, habitToRow, profileFromRow, taskFromRow, taskToRow,
-  weekBlockFromRow, weekBlockToRow,
+  weekBlockFromRow, weekBlockPatchToRow, weekBlockToRow,
 } from './mappers'
 import type {
   BaseBlockRow, BlockTypeRow, GoalRow, HabitLogRow, HabitRow, TaskRow, WeekBlockRow,
@@ -88,6 +88,13 @@ describe('mapeadores', () => {
   it('o bloco da semana calcula week_start pela data', () => {
     const block = weekBlockFromRow({ ...weekRow, week_start: '2000-01-03' })
     expect(weekBlockToRow(block).week_start).toBe('2026-12-21')
+  })
+
+  it('a mudança num bloco da semana leva só os campos presentes, com os nulos', () => {
+    expect(weekBlockPatchToRow({ done: false, actualMinutes: null })).toEqual({ done: false, actual_minutes: null })
+    expect(weekBlockPatchToRow({ date: '2026-12-24', start: '06:00', end: '07:00', typeId: 't2', detail: null })).toEqual({
+      date: '2026-12-24', start_time: '06:00', end_time: '07:00', type_id: 't2', detail: null,
+    })
   })
 
   it('nulos continuam nulos', () => {

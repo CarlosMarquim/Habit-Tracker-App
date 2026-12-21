@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTasks, nextMonday, taskGroup, urgentTasks, type Task } from './tasks'
+import { groupTasks, nextMonday, taskGroup, tasksDueBetween, urgentTasks, type Task } from './tasks'
 
 const task = (id: string, due: string | null, over: Partial<Task> = {}): Task =>
   ({ id, title: id, due, createdAt: '2026-12-20T10:00:00Z', completedOn: null, ...over })
@@ -39,6 +39,14 @@ describe('tarefas', () => {
       task('late', '2026-12-22'), task('today', '2026-12-23'), task('done', '2026-12-23', { completedOn: '2026-12-23' }),
     ]
     expect(urgentTasks(tasks, WED).map((t) => t.id)).toEqual(['late', 'today', 'tomorrow'])
+  })
+
+  it('as que vencem num período são as pendentes, com as duas pontas dentro, por prazo', () => {
+    const tasks = [
+      task('sunday', '2026-12-27'), task('monday', '2026-12-21'), task('before', '2026-12-20'), task('after', '2026-12-28'),
+      task('none', null), task('done', '2026-12-23', { completedOn: '2026-12-23' }),
+    ]
+    expect(tasksDueBetween(tasks, '2026-12-21', '2026-12-27').map((t) => t.id)).toEqual(['monday', 'sunday'])
   })
 
   it('sem tarefas, todos os grupos ficam vazios', () => {

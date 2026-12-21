@@ -35,7 +35,7 @@ export const AGENDA_SCOPE = 'agenda'
 /** Criar leva o item inteiro, com o id já pronto; editar leva só o que mudou. */
 export type Write<T, Patch> = { create: T } | { id: string; patch: Patch }
 
-function applyWrite<T extends { id: string }, Patch extends Partial<T>>(list: T[], write: Write<T, Patch>): T[] {
+export function applyWrite<T extends { id: string }, Patch extends Partial<T>>(list: T[], write: Write<T, Patch>): T[] {
   if ('create' in write) return [...list.filter((item) => item.id !== write.create.id), write.create]
   return list.map((item) => (item.id === write.id ? { ...item, ...write.patch } : item))
 }

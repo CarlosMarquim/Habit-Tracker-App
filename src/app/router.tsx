@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router'
 import { signOut } from '../auth/auth'
 import { supabase } from '../data/supabase'
+import { AgendaScreen } from '../features/agenda/AgendaScreen'
 import { BaseRoutineScreen } from '../features/agenda/BaseRoutineScreen'
 import { BlockTypesScreen } from '../features/agenda/BlockTypesScreen'
 import { HabitsScreen } from '../features/habits/HabitsScreen'
@@ -21,7 +22,7 @@ export function AppRoutes() {
           <Route index element={<TodayScreen />} />
           <Route path="tarefas" element={<TasksScreen />} />
           <Route path="habitos" element={<HabitsScreen />} />
-          <Route path="agenda" element={<Placeholder title="Agenda" icon="agenda" text="Sua semana vai aparecer aqui." link={{ label: 'Rotina base', to: '/agenda/rotina' }} />} />
+          <Route path="agenda" element={<AgendaScreen />} />
           <Route path="agenda/rotina" element={<BaseRoutineScreen />} />
           <Route path="agenda/tipos" element={<BlockTypesScreen />} />
           <Route path="metas" element={<Placeholder title="Metas" icon="metas" text="Suas metas vão aparecer aqui." />} />
@@ -43,15 +44,14 @@ interface PlaceholderProps {
   icon: IconName
   text: string
   backTo?: string
-  link?: { label: string; to: string }
 }
 
-function Placeholder({ title, icon, text, backTo, link }: PlaceholderProps) {
+function Placeholder({ title, icon, text, backTo }: PlaceholderProps) {
   const navigate = useNavigate()
   return (
     <>
       <ScreenHeader title={title} onBack={backTo ? () => void navigate(backTo) : undefined} />
-      <EmptyState icon={icon} text={text} actionLabel={link?.label} onAction={link && (() => void navigate(link.to))} />
+      <EmptyState icon={icon} text={text} />
     </>
   )
 }

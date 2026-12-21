@@ -16,7 +16,9 @@ import { HabitRow } from '../../ui/HabitRow'
 import { Icon, type IconName } from '../../ui/Icon'
 import { MilestoneMoment } from '../../ui/MilestoneMoment'
 import { ScreenHeader } from '../../ui/ScreenHeader'
+import { SectionTitle } from '../../ui/SectionTitle'
 import { Skeleton } from '../../ui/Skeleton'
+import { TodayRoutine } from '../agenda/TodayRoutine'
 import { DaySheet } from '../habits/DaySheet'
 import { useHabits, useToggleHabit } from '../habits/useHabits'
 import { UrgentTasks } from '../tasks/UrgentTasks'
@@ -37,6 +39,7 @@ export function TodayScreen() {
       />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="hoje" />}>
         <TodayContent />
+        <TodayRoutine />
         <UrgentTasks />
       </QueryBoundary>
     </>
@@ -143,14 +146,5 @@ function MarkYesterday({ count, onClick }: { count: number; onClick: () => void 
         <Icon name="seta" size={18} />
       </span>
     </button>
-  )
-}
-
-function SectionTitle({ title, detail }: { title: string; detail?: string }) {
-  return (
-    <div className="mx-0.5 mt-3.5 -mb-0.5 flex items-baseline justify-between gap-2">
-      <h2 className="text-title-3 font-bold">{title}</h2>
-      {detail ? <span className="font-rounded text-footnote text-label-2 tabular-nums">{detail}</span> : null}
-    </div>
   )
 }

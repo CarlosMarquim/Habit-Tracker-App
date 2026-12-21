@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { QueryKey } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,9 +45,12 @@ function abrir(start: Partial<typeof bank> = { types: [tipo('fac', 'Faculdade')]
 function reabrir(user = 'u1') {
   return renderApp(<AppRoutes />, {
     route: '/agenda/rotina',
-    seed: [[['profile'], { id: user, name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks]],
+    seed: [[['profile'], { id: user, name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks], ...AGENDA],
   })
 }
+
+/** O que a aba Agenda lê: aqui, nenhuma semana aberta ainda. */
+const AGENDA: [QueryKey, unknown][] = [[['week', HOJE], null], [['week', '2026-12-14'], null], [['tasks'], []]]
 
 const botao = (name: string | RegExp) => screen.getByRole('button', { name })
 const dia = (name: string) => screen.getByRole('region', { name })
@@ -374,7 +378,7 @@ describe('aviso de rotina mudada', () => {
     comSemanas([semana('2026-12-28')])
     await mudarRotina()
     await userEvent.click(botao('Voltar'))
-    await userEvent.click(botao('Rotina base'))
+    await userEvent.click(botao('Montar rotina base'))
     expect(await screen.findByText(MUDOU)).toBeInTheDocument()
   })
 
@@ -399,7 +403,7 @@ describe('aviso de rotina mudada', () => {
     comSemanas([semana('2026-12-28')])
     await mudarRotina()
     await userEvent.click(botao('Voltar'))
-    await userEvent.click(botao('Rotina base'))
+    await userEvent.click(botao('Montar rotina base'))
     expect(await screen.findByText(MUDOU)).toBeInTheDocument()
     await userEvent.click(botao('Manter como estão'))
     expect(screen.queryByText(MUDOU)).toBeNull()
@@ -447,8 +451,8 @@ describe('aviso de rotina mudada', () => {
 
 it('da Agenda se chega à rotina base, e dela aos tipos', async () => {
   resetBank()
-  renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }]] })
-  await userEvent.click(botao('Rotina base'))
+  renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], []], [['baseBlocks'], []], ...AGENDA] })
+  await userEvent.click(botao('Montar rotina base'))
   expect(screen.getByRole('heading', { level: 1, name: 'Rotina base' })).toBeInTheDocument()
   await userEvent.click(await screen.findByRole('button', { name: 'Tipos de bloco' }))
   expect(screen.getByRole('heading', { level: 1, name: 'Tipos de bloco' })).toBeInTheDocument()

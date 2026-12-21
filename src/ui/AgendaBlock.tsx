@@ -17,7 +17,7 @@ export interface AgendaBlockProps {
   actual?: number | null
   /** Marcar como feito. */
   onToggle?: () => void
-  /** Tocar num bloco já feito ajusta a duração. */
+  /** Tocar num bloco já feito ajusta a duração. Sem ele, o feito é só um sinal, sem toque. */
   onAdjust?: () => void
   /** Editar o bloco. Sem ele, o texto não é tocável. */
   onOpen?: () => void
@@ -54,7 +54,11 @@ export function AgendaBlock({ start, end, type, detail, category, now, past, don
       ) : (
         <div className="lm-block__body wrap-anywhere">{text}</div>
       )}
-      {done !== undefined ? (
+      {done && !onAdjust ? (
+        <span role="img" className="lm-check lm-check--feito cursor-default" aria-label={`${type}: feito`}>
+          <span className="lm-check__dot"><Icon name="check" size={18} strokeWidth={2.6} /></span>
+        </span>
+      ) : done !== undefined ? (
         <button
           type="button"
           role="checkbox"

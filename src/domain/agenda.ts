@@ -125,11 +125,11 @@ export function currentBlock(blocks: WeekBlock[], date: CalendarDate, now: Time)
   return running.reduce((latest, b) => (b.start >= latest.start ? b : latest))
 }
 
-/** Semanas que o aviso de rotina nova oferece refazer: as futuras guardadas e a atual, se nada nela foi feito. */
+/** Semanas que o aviso de rotina nova oferece refazer: a atual e as futuras guardadas em que nada foi feito. */
 export function weeksToOfferRedo(stored: StoredWeek[], today: CalendarDate): CalendarDate[] {
   const current = weekStart(today)
   return stored
-    .filter((w) => w.weekStart > current || (w.weekStart === current && !w.blocks.some((b) => b.done)))
+    .filter((w) => w.weekStart >= current && !w.blocks.some((b) => b.done))
     .map((w) => w.weekStart)
     .sort()
 }

@@ -135,6 +135,7 @@ hoje (com as mesmas definições de H e tol):
 - **Bloco:** tipo, detalhe opcional (o recheio, como "Corrida + Natação" ou "Aula do curso"), início e fim no mesmo dia.
 - **Rotina base:** **uma só**, com os blocos de cada dia da semana, que se repetem toda semana. Quando a vida muda (as aulas voltam, começam as férias), o usuário a edita.
 - **Semana:** enquanto ninguém mexe nela, mostra a rotina base atual. Ela vira uma **cópia própria** quando é editada (inclusive ao marcar um bloco) ou quando começa, o que vier primeiro. Rotina base vazia não vira cópia: sem nenhum bloco nela, a semana continua acompanhando a rotina.
+- **A cópia é feita uma vez só.** Uma semana que já existe no banco nunca é copiada de novo, para um bloco apagado em outro aparelho não voltar. Se ela estiver sem nenhum bloco (foi esvaziada, ou a conexão caiu no meio da cópia), o app avisa e oferece trazer os blocos da rotina base.
 
 **Efeito de editar a rotina base**
 - Nunca muda a semana atual **sozinha**, nem as passadas. Enquanto nenhum bloco da semana atual tiver sido feito, o app oferece refazê-la.
@@ -150,11 +151,11 @@ hoje (com as mesmas definições de H e tol):
 **Planejamento**
 - Qualquer semana futura pode ser planejada a qualquer momento, e a atual pode ser ajustada a qualquer hora.
 - Na aba Agenda, a semana mostra também as metas daquela semana e as tarefas que vencem nela, para planejar tudo num lugar só. Para reservar tempo para uma tarefa, você cria ou ajusta um bloco; não há ligação automática entre os dois.
-- O atalho "repetir semana passada" copia os blocos e os detalhes da semana anterior.
+- O atalho "repetir semana passada" troca os blocos da semana pelos da anterior, com os detalhes. Pede confirmação e some quando a semana já tem bloco feito.
 - Os treinos do TrainingPeaks são digitados à mão.
 
 **Marcação**
-- Marcar um bloco como feito custa 1 toque. A duração realizada assume a planejada e pode ser ajustada com um segundo toque.
+- Só se marca na semana atual. Marcar um bloco como feito custa 1 toque. A duração realizada assume a planejada e pode ser ajustada com um segundo toque.
 - Bloco não marcado não gera falha nem penalidade, e blocos não afetam o foguinho.
 
 ### 6.5 Metas

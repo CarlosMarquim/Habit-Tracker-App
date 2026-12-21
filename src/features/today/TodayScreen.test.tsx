@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listDone, setHabitDone } from '../../data/habits'
 import type { HabitRecord } from '../../data/records'
 import type { DoneIndex } from '../../domain/habits'
+import type { Task } from '../../domain/tasks'
 import { feitos, habito, seedHabitos } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 import { TodayScreen } from './TodayScreen'
@@ -48,11 +49,11 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function abrir(habits: HabitRecord[], done: DoneIndex = new Map(), userId = 'u1') {
+function abrir(habits: HabitRecord[], done: DoneIndex = new Map(), userId = 'u1', tasks: Task[] = []) {
   banco = done
   const seed = seedHabitos(habits, done, HOJE)
   seed[0] = [['profile'], { id: userId, name: null, theme: 'system' }]
-  seed.push([['tasks'], []])
+  seed.push([['tasks'], tasks], [['blockTypes'], []], [['baseBlocks'], []], [['week', '2026-12-14'], null])
   return renderApp(
     <Routes>
       <Route index element={<TodayScreen />} />
@@ -200,4 +201,11 @@ it('na virada do dia a tela continua no lugar enquanto as marcações são relid
   expect(await screen.findByText('Sábado, 19 de dezembro')).toBeInTheDocument()
   expect(within(fogo()).getByText('Faltam 4 para acender.')).toBeInTheDocument()
   expect(screen.getByText('0 de 5')).toBeInTheDocument()
+})
+
+it('as seções seguem a ordem: hábitos, rotina, tarefas; sem blocos, a rotina diz onde montá-la', () => {
+  const lista: Task = { id: 't', title: 'Lista 4', due: HOJE, createdAt: '2026-12-01T10:00:00.000Z', completedOn: null }
+  abrir(cinco, feitos(INICIO, ONTEM, TODOS), 'u1', [lista])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Hábitos', 'Rotina', 'Tarefas'])
+  expect(screen.getByText('Sem blocos hoje. Monte sua rotina na Agenda.')).toBeInTheDocument()
 })

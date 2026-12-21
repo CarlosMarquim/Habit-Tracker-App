@@ -1,7 +1,8 @@
 import { vi } from 'vitest'
 import * as agenda from '../data/agenda'
 import type { BlockType } from '../data/records'
-import type { BaseBlock, StoredWeek } from '../domain/agenda'
+import { materializeWeek, type BaseBlock, type StoredWeek, type WeekBlock } from '../domain/agenda'
+import { weekStart } from '../domain/dates'
 
 /**
  * Banco de mentira da agenda, com as mesmas regras do de verdade: o bloco exige que o tipo exista, tipo
@@ -42,6 +43,48 @@ export function resetBank(start: Partial<typeof bank> = {}) {
   vi.mocked(agenda.deleteUndoneWeek).mockReset().mockImplementation(async (_db, start) => {
     if (bank.weeks.some((w) => w.weekStart === start && w.blocks.some((b) => b.done))) throw new agenda.WeekHasDoneBlocksError()
     bank.weeks = bank.weeks.filter((w) => w.weekStart !== start)
+  })
+}
+
+function needType(typeId: string | undefined) {
+  if (typeId !== undefined && !bank.types.some((t) => t.id === typeId)) throw new agenda.BlockTypeGoneError()
+}
+const orderOf = (block: WeekBlock) => `${block.date} ${block.start} ${block.id}`
+function putWeek(start: string, blocks: WeekBlock[]) {
+  for (const block of blocks) needType(block.typeId)
+  const sorted = [...blocks].sort((a, b) => (orderOf(a) < orderOf(b) ? -1 : 1))
+  bank.weeks = [...bank.weeks.filter((w) => w.weekStart !== start), { weekStart: start, blocks: sorted }]
+}
+function inEveryWeek(change: (blocks: WeekBlock[]) => WeekBlock[]) {
+  for (const week of bank.weeks) putWeek(week.weekStart, change(week.blocks))
+}
+
+/** A semana como está no banco; `undefined` se ainda não virou cópia. */
+export const guardada = (start: string) => bank.weeks.find((w) => w.weekStart === start)
+
+/** Liga também as gravações da semana. Chamar depois de `resetBank`, com essas funções trocadas por `vi.fn()`. */
+export function mockWeeks() {
+  vi.mocked(agenda.getStoredWeek).mockReset().mockImplementation(async (_db, start) => guardada(start) ?? null)
+  vi.mocked(agenda.ensureWeekCopy).mockReset().mockImplementation(async (_db, start, base) => {
+    if (base.length > 0 && !guardada(start)) putWeek(start, materializeWeek(start, base))
+  })
+  vi.mocked(agenda.refillEmptyWeek).mockReset().mockImplementation(async (_db, start, base) => {
+    if (!guardada(start)?.blocks.length) putWeek(start, materializeWeek(start, base))
+  })
+  vi.mocked(agenda.replaceWeek).mockReset().mockImplementation(async (_db, start, blocks) => {
+    if (guardada(start)?.blocks.some((b) => b.done)) throw new agenda.WeekHasDoneBlocksError()
+    putWeek(start, blocks)
+  })
+  vi.mocked(agenda.saveWeekBlock).mockReset().mockImplementation(async (_db, block) => {
+    const start = weekStart(block.date)
+    putWeek(start, upsert(guardada(start)?.blocks ?? [], block))
+  })
+  vi.mocked(agenda.updateWeekBlock).mockReset().mockImplementation(async (_db, id, patch) => {
+    needType(patch.typeId)
+    inEveryWeek((blocks) => patchIn(blocks, id, patch))
+  })
+  vi.mocked(agenda.deleteWeekBlock).mockReset().mockImplementation(async (_db, id) => {
+    inEveryWeek((blocks) => blocks.filter((b) => b.id !== id))
   })
 }
 

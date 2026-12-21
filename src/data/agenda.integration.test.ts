@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { materializeWeek, setBlockDone, type BaseBlock } from '../domain/agenda'
+import { materializeWeek, repeatWeek, setBlockDone, type BaseBlock } from '../domain/agenda'
 import {
   BlockTypeGoneError,
   BlockTypeInUseError,
@@ -8,16 +8,20 @@ import {
   deleteUndoneWeek,
   deleteWeek,
   deleteWeekBlock,
+  ensureWeekCopy,
   getStoredWeek,
   listBaseBlocks,
   listBlockTypes,
   listStoredWeeksFrom,
+  refillEmptyWeek,
+  replaceWeek,
   saveBaseBlock,
   saveBlockType,
   saveWeekBlock,
   saveWeekCopy,
   updateBaseBlock,
   updateBlockType,
+  updateWeekBlock,
   WeekHasDoneBlocksError,
 } from './agenda'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
@@ -247,5 +251,105 @@ describe('agenda (banco real)', () => {
     const weeks = await listStoredWeeksFrom(a.db, '2026-12-28')
     expect(weeks.map((w) => w.weekStart)).toEqual(['2026-12-28', '2027-01-04'])
     expect(weeks.every((w) => w.blocks.length === 1)).toBe(true)
+  })
+
+  describe('cópia da semana', () => {
+    const SEMANA = '2026-12-21'
+
+    async function comRotina() {
+      const type = makeType()
+      await saveBlockType(a.db, type)
+      const base = [makeBase(type.id), makeBase(type.id, { weekday: 3, detail: 'Série longa' })]
+      return { type, base, blocks: materializeWeek(SEMANA, base) }
+    }
+
+    it('ensureWeekCopy não traz de volta um bloco apagado por outro aparelho', async () => {
+      const { base, blocks } = await comRotina()
+      await ensureWeekCopy(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(blocks)
+
+      await deleteWeekBlock(a.db, blocks[0].id)
+      await ensureWeekCopy(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([blocks[1]])
+
+      // nem quando o apagado era o último
+      await deleteWeekBlock(a.db, blocks[1].id)
+      await ensureWeekCopy(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([])
+    })
+
+    it('ensureWeekCopy chamado duas vezes não duplica blocos', async () => {
+      const { base, blocks } = await comRotina()
+      await Promise.all([ensureWeekCopy(a.db, SEMANA, base), ensureWeekCopy(a.db, SEMANA, base)])
+      await ensureWeekCopy(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(blocks)
+    })
+
+    it('com a rotina vazia, ensureWeekCopy não cria a semana', async () => {
+      await ensureWeekCopy(a.db, SEMANA, [])
+      expect(await getStoredWeek(a.db, SEMANA)).toBeNull()
+    })
+
+    it('se os blocos da cópia não entram, a semana não fica guardada vazia', async () => {
+      await expect(ensureWeekCopy(a.db, SEMANA, [makeBase(crypto.randomUUID())])).rejects.toBeInstanceOf(BlockTypeGoneError)
+      expect(await getStoredWeek(a.db, SEMANA)).toBeNull()
+    })
+
+    it('refillEmptyWeek preenche a cópia que ficou sem blocos e não mexe na que tem algum', async () => {
+      const { base, blocks } = await comRotina()
+      await saveWeekCopy(a.db, SEMANA, []) // a conexão caiu entre a semana e os blocos
+      await refillEmptyWeek(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(blocks)
+
+      await deleteWeekBlock(a.db, blocks[0].id)
+      await refillEmptyWeek(a.db, SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([blocks[1]])
+    })
+
+    it('replaceWeek deixa só os blocos novos', async () => {
+      const { type, base, blocks } = await comRotina()
+      await ensureWeekCopy(a.db, SEMANA, base)
+      const anterior = materializeWeek('2026-12-14', [makeBase(type.id, { weekday: 5, detail: 'Prova' })])
+      const novos = repeatWeek(anterior, SEMANA, () => crypto.randomUUID())
+      await replaceWeek(a.db, SEMANA, novos)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(novos)
+      expect(blocks.map((b) => b.id)).not.toContain(novos[0].id)
+      // tentar de novo depois de uma resposta perdida dá no mesmo
+      await replaceWeek(a.db, SEMANA, novos)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(novos)
+    })
+
+    it('replaceWeek recusa a semana com bloco feito e não grava nada', async () => {
+      const { type, base, blocks } = await comRotina()
+      await ensureWeekCopy(a.db, SEMANA, base)
+      await updateWeekBlock(a.db, blocks[0].id, { done: true, actualMinutes: 90 })
+      const novos = repeatWeek(materializeWeek('2026-12-14', [makeBase(type.id)]), SEMANA, () => crypto.randomUUID())
+      await expect(replaceWeek(a.db, SEMANA, novos)).rejects.toBeInstanceOf(WeekHasDoneBlocksError)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks.map((b) => b.id)).toEqual(blocks.map((b) => b.id))
+    })
+
+    it('atualizar bloco da semana muda só os campos enviados e não recria o que foi apagado', async () => {
+      const { base, blocks } = await comRotina()
+      await ensureWeekCopy(a.db, SEMANA, base)
+      await updateWeekBlock(a.db, blocks[0].id, { date: '2026-12-25', start: '07:00', end: '08:00', detail: 'Piscina' })
+      await updateWeekBlock(a.db, blocks[0].id, { done: true, actualMinutes: 45 })
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks[1]).toEqual({
+        ...blocks[0], date: '2026-12-25', start: '07:00', end: '08:00', detail: 'Piscina', done: true, actualMinutes: 45,
+      })
+      await updateWeekBlock(a.db, blocks[0].id, { done: false, actualMinutes: null })
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks[1]).toMatchObject({ done: false, actualMinutes: null })
+
+      await deleteWeekBlock(a.db, blocks[0].id)
+      await updateWeekBlock(a.db, blocks[0].id, { done: true })
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([blocks[1]])
+    })
+
+    it('bloco da semana com tipo que não existe mais falha com BlockTypeGoneError', async () => {
+      const { base, blocks } = await comRotina()
+      await ensureWeekCopy(a.db, SEMANA, base)
+      const gone = crypto.randomUUID()
+      await expect(saveWeekBlock(a.db, { ...blocks[0], id: crypto.randomUUID(), typeId: gone })).rejects.toBeInstanceOf(BlockTypeGoneError)
+      await expect(updateWeekBlock(a.db, blocks[0].id, { typeId: gone })).rejects.toBeInstanceOf(BlockTypeGoneError)
+    })
   })
 })

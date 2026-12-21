@@ -118,6 +118,19 @@ export function weekBlockToRow(block: WeekBlock): WeekBlockRow {
   }
 }
 
+/** O dia muda só dentro da mesma semana, então `week_start` não vai junto; o banco recusa o que sair dela. */
+export function weekBlockPatchToRow(patch: Partial<Omit<WeekBlock, 'id' | 'origin'>>): Partial<WeekBlockRow> {
+  const row: Partial<WeekBlockRow> = {}
+  if (patch.date !== undefined) row.date = patch.date
+  if (patch.start !== undefined) row.start_time = patch.start
+  if (patch.end !== undefined) row.end_time = patch.end
+  if (patch.typeId !== undefined) row.type_id = patch.typeId
+  if (patch.detail !== undefined) row.detail = patch.detail
+  if (patch.done !== undefined) row.done = patch.done
+  if (patch.actualMinutes !== undefined) row.actual_minutes = patch.actualMinutes
+  return row
+}
+
 export function goalFromRow(row: GoalRow, linkedTypeIds: string[]): Goal {
   return {
     id: row.id,
