@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
@@ -100,6 +100,17 @@ it('renomear grava só o nome', async () => {
   await waitFor(() => expect(folha('Editar tipo')).toBeNull())
   expect(vi.mocked(updateBlockType).mock.calls.map(([, ...args]) => args)).toEqual([['fac', { name: 'UFMG' }]])
   expect(saveBlockType).not.toHaveBeenCalled()
+})
+
+it('campo não tocado acompanha outro aparelho e não é regravado', async () => {
+  const { queryClient } = abrir({ types: [tipo('fac', 'Faculdade', 'ardosia')] })
+  await userEvent.click(botao(/Faculdade/))
+  act(() => void queryClient.setQueryData(['blockTypes'], [tipo('fac', 'UFMG', 'ardosia')]))
+  await waitFor(() => expect(nome()).toHaveValue('UFMG'))
+  await userEvent.click(screen.getByRole('radio', { name: 'Argila' }))
+  await userEvent.click(botao('Salvar'))
+  await waitFor(() => expect(folha('Editar tipo')).toBeNull())
+  expect(vi.mocked(updateBlockType).mock.calls.map(([, ...args]) => args)).toEqual([['fac', { color: 'argila' }]])
 })
 
 it('apagar tipo livre o tira da lista', async () => {

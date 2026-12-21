@@ -384,6 +384,17 @@ describe('editar e apagar', () => {
     expect(titulo()).toHaveValue('Comprar whey')
   })
 
+  it('campo não tocado acompanha outro aparelho e não é regravado', async () => {
+    const { queryClient } = abrir(uma)
+    await userEvent.click(botao('Editar Lista 4'))
+    act(() => void queryClient.setQueryData(['tasks'], [{ ...uma[0], title: 'Lista 4 revisada' }]))
+    await waitFor(() => expect(titulo()).toHaveValue('Lista 4 revisada'))
+    await userEvent.click(botao('Amanhã'))
+    await userEvent.click(botao('Salvar'))
+    expect(updateTask).toHaveBeenCalledWith(expect.anything(), 't1', { due: '2026-12-19' })
+    await waitFor(() => expect(folha('Editar tarefa')).toBeNull())
+  })
+
   it('sem mudança, Salvar só fecha', async () => {
     abrir(uma)
     await userEvent.click(botao('Editar Lista 4'))

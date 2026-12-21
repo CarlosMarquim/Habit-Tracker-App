@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { deleteHabit, listDone, reorderHabits, saveHabits, updateHabit } from '../../data/habits'
@@ -121,6 +121,30 @@ it('editar troca nome, ícone e meta e grava só esse hábito', async () => {
   expect(updateHabit).toHaveBeenCalledWith(expect.anything(), 'ler', { name: 'Ler um livro', targetText: null })
   expect(saveHabits).not.toHaveBeenCalled()
   expect(await screen.findByText('Ler um livro')).toBeInTheDocument()
+})
+
+it('campo não tocado acompanha outro aparelho e não é regravado', async () => {
+  const { queryClient } = abrir([ler, treinar])
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  const folha = screen.getByRole('dialog', { name: 'Editar hábito' })
+  act(() => void queryClient.setQueryData(['habits'], [{ ...ler, name: 'Ler mais' }, treinar]))
+  await waitFor(() => expect(within(folha).getByLabelText('Nome')).toHaveValue('Ler mais'))
+  await user.clear(within(folha).getByLabelText('Meta (opcional)'))
+  await user.click(within(folha).getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
+  expect(updateHabit).toHaveBeenCalledWith(expect.anything(), 'ler', { targetText: null })
+})
+
+it('enquanto grava, os campos da folha de editar ficam travados', async () => {
+  abrir([ler])
+  vi.mocked(updateHabit).mockReturnValueOnce(new Promise<void>(() => {}))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  await user.type(screen.getByLabelText('Nome'), '!')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByLabelText('Nome')).toBeDisabled()
+  expect(screen.getByLabelText('Meta (opcional)')).toBeDisabled()
 })
 
 it('apagar pede confirmação com o nome do hábito', async () => {
@@ -351,19 +375,15 @@ it('na tela vazia, "Criar outro" abre a folha de criar', async () => {
   expect(screen.getByRole('dialog', { name: 'Novo hábito' })).toBeInTheDocument()
 })
 
-it('editar: reabrir com a gravação pendente e salvar depois da falha grava de novo', async () => {
+it('editar: se a gravação falha, a folha segue aberta e tentar de novo manda o mesmo campo', async () => {
   abrir([ler])
-  let falha!: () => void
-  vi.mocked(updateHabit).mockReturnValueOnce(new Promise<void>((_, reject) => (falha = () => reject(new Error('sem rede')))))
+  vi.mocked(updateHabit).mockRejectedValueOnce(new Error('sem rede'))
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
   await user.type(screen.getByLabelText('Nome'), ' mais')
   await user.click(screen.getByRole('button', { name: 'Salvar' }))
-  expect(screen.getByRole('button', { name: 'Salvando...' })).toBeDisabled()
-  await user.click(screen.getByRole('button', { name: 'Cancelar' }))
-  await user.click(screen.getByRole('button', { name: 'Editar Ler mais' }))
-  falha()
   await screen.findByText('Não deu para salvar. Tente de novo.')
+  expect(screen.getByLabelText('Nome')).toHaveValue('Ler mais')
   await user.click(screen.getByRole('button', { name: 'Salvar' }))
   await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(2))
   expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'ler', { name: 'Ler mais' })

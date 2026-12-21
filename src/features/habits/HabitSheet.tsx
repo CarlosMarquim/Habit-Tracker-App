@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useChangedFields } from '../../app/useChangedFields'
 import { useToday } from '../../app/useToday'
 import type { HabitRecord } from '../../data/records'
-import type { HabitPatch } from '../../data/habits'
 import { canDeleteHabit } from '../../domain/habits'
 import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -23,6 +23,15 @@ export interface HabitSheetProps {
 
 const NAME_MAX = 60
 
+/** O que a pessoa vê e muda na folha. */
+interface Fields {
+  name: string
+  icon: IconName
+  targetText: string | null
+}
+
+const NEW_HABIT: Fields = { name: '', icon: HABIT_ICONS[0], targetText: null }
+
 /** Folha de criar e de editar hábito (HabitoCriar, HabitoEditar, HabitoEditarHoje, HabitoApagar). */
 export function HabitSheet({ open, habit, onCreate, onClose }: HabitSheetProps) {
   return open ? <HabitForm key={habit?.id ?? 'novo'} habit={habit} onCreate={onCreate} onClose={onClose} /> : null
@@ -32,9 +41,11 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
   const formId = useId()
   const today = useToday()
   const { create, update, archive, remove } = useHabitActions()
-  const [name, setName] = useState(habit?.name ?? '')
-  const [icon, setIcon] = useState<IconName>((habit?.icon as IconName | undefined) ?? HABIT_ICONS[0])
-  const [target, setTarget] = useState(habit?.targetText ?? '')
+  // Ao editar, o que a pessoa não mexeu acompanha o hábito no cache, que pode mudar em outro aparelho.
+  const stored: Fields = habit ? { name: habit.name, icon: habit.icon as IconName, targetText: habit.targetText } : NEW_HABIT
+  const [touched, setTouched] = useState<Partial<Fields>>({})
+  const { name, icon, targetText: storedTarget } = { ...stored, ...touched }
+  const { changes, failed } = useChangedFields<Fields>()
   const [error, setError] = useState<string | undefined>()
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -56,26 +67,27 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
       setError('Dê um nome ao hábito.')
       return
     }
-    const targetText = target.trim() === '' ? null : target.trim()
+    const fields: Partial<Fields> = { ...touched }
+    if (touched.name !== undefined) fields.name = trimmed
+    if (touched.targetText !== undefined) fields.targetText = touched.targetText?.trim() || null
     let write: Promise<boolean>
+    let patch: Partial<Fields> = {}
     if (habit) {
-      const patch: HabitPatch = {}
-      if (trimmed !== habit.name) patch.name = trimmed
-      if (icon !== habit.icon) patch.icon = icon
-      if (targetText !== habit.targetText) patch.targetText = targetText
+      patch = changes(fields, stored)
       if (Object.keys(patch).length === 0) {
         onClose()
         return
       }
       write = update(habit.id, patch)
     } else {
-      const item = { name: trimmed, icon, targetText }
+      const item = { name: trimmed, icon, targetText: fields.targetText ?? null }
       write = onCreate ? onCreate(item) : create([item])
     }
     busy.current = true
     setSaving(true)
     const saved = await write
     busy.current = false
+    if (!saved) failed(patch) // pode ter chegado ao banco: a próxima manda os mesmos campos
     if (!mounted.current) return
     setSaving(false)
     if (saved) onClose() // se falhou, o texto fica e o aviso já apareceu
@@ -105,17 +117,27 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
           placeholder="Ex.: Rezar"
           maxLength={NAME_MAX}
           error={error}
+          disabled={saving}
           autoComplete="off"
           onChange={(value) => {
-            setName(value)
+            setTouched((current) => ({ ...current, name: value }))
             setError(undefined)
           }}
         />
         <div className="grid gap-2">
           <p className="m-0 text-footnote font-semibold text-label-2">Ícone</p>
-          <IconPicker value={icon} onChange={setIcon} />
+          <fieldset disabled={saving} className="m-0 min-w-0 border-0 p-0">
+            <IconPicker value={icon} onChange={(value) => setTouched((current) => ({ ...current, icon: value }))} />
+          </fieldset>
         </div>
-        <TextField label="Meta (opcional)" value={target} placeholder="Ex.: 15 minutos" autoComplete="off" onChange={setTarget} />
+        <TextField
+          label="Meta (opcional)"
+          value={storedTarget ?? ''}
+          placeholder="Ex.: 15 minutos"
+          disabled={saving}
+          autoComplete="off"
+          onChange={(value) => setTouched((current) => ({ ...current, targetText: value }))}
+        />
         {habit ? null : <Button type="submit" size="lg" fullWidth disabled={saving}>Criar hábito</Button>}
       </form>
       {habit ? (

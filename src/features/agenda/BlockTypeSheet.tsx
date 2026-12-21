@@ -1,10 +1,11 @@
 import { useId, useState } from 'react'
-import { BlockTypeInUseError, type BlockTypePatch } from '../../data/agenda'
+import { useChangedFields } from '../../app/useChangedFields'
+import { BlockTypeInUseError } from '../../data/agenda'
 import type { BlockType } from '../../data/records'
 import { newId } from '../../lib/id'
 import { Button } from '../../ui/Button'
 import { categoryOf } from '../../ui/categoryColors'
-import { ColorSwatches } from '../../ui/ColorSwatches'
+import { ColorSwatches, type CategoryColor } from '../../ui/ColorSwatches'
 import { Icon } from '../../ui/Icon'
 import { Sheet } from '../../ui/Sheet'
 import { TextField } from '../../ui/TextField'
@@ -12,6 +13,12 @@ import { suggestedColor, useBlockTypes } from './useRoutine'
 import { useSheetWrite } from './useSheetWrite'
 
 const NAME_MAX = 40
+
+/** O que a pessoa vê e muda na folha. */
+interface Fields {
+  name: string
+  color: CategoryColor
+}
 
 export interface BlockTypeSheetProps {
   open: boolean
@@ -33,8 +40,13 @@ function BlockTypeForm({ type, onCreated, onClose }: Omit<BlockTypeSheetProps, '
   const { busy, run } = useSheetWrite(onClose)
   // O id nasce com a folha: tentar de novo depois de falhar grava o mesmo tipo.
   const [id] = useState(() => type?.id ?? newId())
-  const [name, setName] = useState(type?.name ?? '')
-  const [color, setColor] = useState(() => (type ? categoryOf(type.color) : suggestedColor(types)))
+  // A cor sugerida de um tipo novo é fixada ao abrir; ao editar, o que não foi mexido acompanha a lista.
+  const [suggested] = useState(() => suggestedColor(types))
+  const current = type ? (types.find((t) => t.id === id) ?? type) : undefined
+  const stored: Fields = current ? { name: current.name, color: categoryOf(current.color) } : { name: '', color: suggested }
+  const [touched, setTouched] = useState<Partial<Fields>>({})
+  const { name, color } = { ...stored, ...touched }
+  const { changes, failed } = useChangedFields<Fields>()
   const [error, setError] = useState<string | undefined>()
   const [inUse, setInUse] = useState(false)
 
@@ -45,14 +57,14 @@ function BlockTypeForm({ type, onCreated, onClose }: Omit<BlockTypeSheetProps, '
       return
     }
     if (type) {
-      void run('save', async () => {
-        // Compara com a lista de agora: a da abertura podia mostrar uma edição que depois falhou.
-        const current = types.find((t) => t.id === id) ?? type
-        const patch: BlockTypePatch = {}
-        if (trimmed !== current.name) patch.name = trimmed
-        if (color !== categoryOf(current.color)) patch.color = color
-        if (Object.keys(patch).length > 0) await saveType({ id, patch })
-      })
+      const patch = changes(touched.name === undefined ? touched : { ...touched, name: trimmed }, stored)
+      void run(
+        'save',
+        async () => {
+          if (Object.keys(patch).length > 0) await saveType({ id, patch })
+        },
+        { onError: () => failed(patch) },
+      )
     } else {
       const created = { id, name: trimmed, color }
       void run('save', () => saveType({ create: created }), { onSaved: () => onCreated?.(created) })
@@ -86,13 +98,13 @@ function BlockTypeForm({ type, onCreated, onClose }: Omit<BlockTypeSheetProps, '
           disabled={busy !== null}
           autoComplete="off"
           onChange={(value) => {
-            setName(value)
+            setTouched((current) => ({ ...current, name: value }))
             setError(undefined)
           }}
         />
         <fieldset disabled={busy !== null} className="m-0 grid min-w-0 gap-2 border-0 p-0">
           <p className="m-0 text-footnote text-label-2">Cor</p>
-          <ColorSwatches value={color} onChange={setColor} className="grid-cols-6" />
+          <ColorSwatches value={color} onChange={(value) => setTouched((current) => ({ ...current, color: value }))} className="grid-cols-6" />
         </fieldset>
         {type ? null : <Button type="submit" size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null}>Criar tipo</Button>}
       </form>

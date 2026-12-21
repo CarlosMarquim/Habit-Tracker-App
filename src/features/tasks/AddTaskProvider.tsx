@@ -55,6 +55,7 @@ export function AddTaskProvider({ children }: { children: ReactNode }) {
         <TaskSheet
           title="Nova tarefa"
           submitLabel="Anotar tarefa"
+          stored={draft}
           initial={draft}
           focusTitle
           onSubmit={(fields) => void submit({ ...draft, ...fields })}

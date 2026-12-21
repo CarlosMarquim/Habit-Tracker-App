@@ -25,8 +25,19 @@ export function TasksScreen() {
     unsaved.current.delete(task.id)
   }
 
-  function keepUnsaved(id: string, patch: TaskPatch | null) {
-    if (patch) unsaved.current.set(id, patch)
+  /** Junta o que falhou com o que já estava guardado: uma segunda falha não apaga a primeira. */
+  function keepUnsaved(id: string, patch: TaskPatch) {
+    const all = { ...unsaved.current.get(id), ...patch }
+    unsaved.current.set(id, all)
+    // A folha desta tarefa já foi aberta de novo: os campos voltam para ela.
+    setEditing((open) => (open?.task.id === id ? { ...open, unsaved: all } : open))
+  }
+
+  /** O que foi gravado já não está pendente. */
+  function forget(id: string, saved: TaskPatch) {
+    const rest = { ...unsaved.current.get(id) }
+    for (const key of Object.keys(saved) as (keyof TaskPatch)[]) delete rest[key]
+    if (Object.keys(rest).length > 0) unsaved.current.set(id, rest)
     else unsaved.current.delete(id)
   }
 
@@ -62,6 +73,7 @@ export function TasksScreen() {
           current={tasks.find((t) => t.id === editing.task.id) ?? editing.task}
           unsaved={editing.unsaved}
           onUnsaved={(patch) => keepUnsaved(editing.task.id, patch)}
+          onSaved={(patch) => forget(editing.task.id, patch)}
           onClose={() => setEditing(null)}
         />
       ) : null}
