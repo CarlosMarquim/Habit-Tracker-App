@@ -17,7 +17,7 @@ export interface BlockTypeSheetProps {
   open: boolean
   /** O tipo que está sendo editado; sem ele, a folha cria um novo. */
   type: BlockType | null
-  /** O tipo novo já está no banco. */
+  /** O tipo novo já está no banco. Não é chamado se a folha foi fechada antes disso. */
   onCreated?: (type: BlockType) => void
   onClose: () => void
 }
@@ -44,20 +44,19 @@ function BlockTypeForm({ type, onCreated, onClose }: Omit<BlockTypeSheetProps, '
       setError('Dê um nome ao tipo.')
       return
     }
-    void run('save', async () => {
-      if (type) {
+    if (type) {
+      void run('save', async () => {
         // Compara com a lista de agora: a da abertura podia mostrar uma edição que depois falhou.
         const current = types.find((t) => t.id === id) ?? type
         const patch: BlockTypePatch = {}
         if (trimmed !== current.name) patch.name = trimmed
         if (color !== categoryOf(current.color)) patch.color = color
         if (Object.keys(patch).length > 0) await saveType({ id, patch })
-      } else {
-        const created = { id, name: trimmed, color }
-        await saveType({ create: created })
-        onCreated?.(created)
-      }
-    })
+      })
+    } else {
+      const created = { id, name: trimmed, color }
+      void run('save', () => saveType({ create: created }), { onSaved: () => onCreated?.(created) })
+    }
   }
 
   return (
@@ -104,7 +103,7 @@ function BlockTypeForm({ type, onCreated, onClose }: Omit<BlockTypeSheetProps, '
           loading={busy === 'remove'}
           loadingLabel="Apagando..."
           disabled={busy !== null}
-          onClick={() => void run('remove', () => removeType(id), (e) => setInUse(e instanceof BlockTypeInUseError))}
+          onClick={() => void run('remove', () => removeType(id), { onError: (e) => setInUse(e instanceof BlockTypeInUseError) })}
         >
           Apagar tipo
         </Button>

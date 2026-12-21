@@ -140,7 +140,7 @@ hoje (com as mesmas definições de H e tol):
 - Nunca muda a semana atual **sozinha**, nem as passadas. Enquanto nenhum bloco da semana atual tiver sido feito, o app oferece refazê-la.
 - Vale para as semanas futuras que ainda não foram mexidas.
 - **Limitação aceita:** uma semana passada que nunca foi aberta é copiada da rotina base atual na primeira vez que for vista.
-- Semanas futuras já planejadas mantêm o plano. O app avisa quais são (e a atual, no caso acima) e oferece refazer cada uma a partir da nova rotina, com confirmação, o que descarta os ajustes dela.
+- Semanas futuras já planejadas mantêm o plano. O app avisa quais são (e a atual, no caso acima) e oferece refazer cada uma a partir da nova rotina, com confirmação, o que descarta os ajustes dela. O aviso fica até a pessoa refazer as semanas ou escolher "Manter como estão", e volta se a rotina mudar de novo.
 
 **O que dá para editar**
 - Na semana atual e nas futuras: preencher ou trocar o detalhe de um bloco, trocar o tipo, mudar o horário ou o dia, remover um bloco só daquela semana e adicionar blocos avulsos (compromissos pontuais).

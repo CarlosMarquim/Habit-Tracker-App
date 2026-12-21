@@ -24,9 +24,8 @@ type Editing = { original: BaseBlock } | { original: null; id: string; day: Week
 /** A rotina base (RotinaBase, RotinaMudou): os blocos que se repetem toda semana. */
 export function BaseRoutineScreen() {
   const navigate = useNavigate()
-  const { queries, types, base, saveBase, removeBase, redoWeeks, redoWeek } = useRoutine()
+  const { queries, types, base, saveBase, removeBase, redoWeeks, redoWeek, keepWeeks } = useRoutine()
   const [editing, setEditing] = useState<Editing | null>(null)
-  const [changed, setChanged] = useState(false)
   const original = editing?.original ?? null
 
   async function submit({ day, ...fields }: BlockDraft) {
@@ -41,19 +40,13 @@ export function BaseRoutineScreen() {
     } else {
       await saveBase({ create: { id: editing.id, ...next } })
     }
-    setChanged(true)
-  }
-
-  async function remove(block: BaseBlock) {
-    await removeBase(block.id)
-    setChanged(true)
   }
 
   return (
     <>
       <ScreenHeader title="Rotina base" eyebrow="Agenda" onBack={() => void navigate('/agenda')} />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="agenda" />}>
-        {changed ? <RoutineChangedNotice weeks={redoWeeks} onRedo={redoWeek} /> : null}
+        <RoutineChangedNotice weeks={redoWeeks} onRedo={redoWeek} onKeep={keepWeeks} />
         <p className="m-0 text-subhead text-label-2">O modelo da semana. Ele se repete sozinho.</p>
         <Button variant="secondary" fullWidth onClick={() => void navigate('/agenda/tipos')}>Tipos de bloco</Button>
         {WEEKDAYS.map((weekday) => (
@@ -72,7 +65,7 @@ export function BaseRoutineScreen() {
         title={original ? 'Editar bloco' : 'Novo bloco'}
         initial={editing && draftOf(editing)}
         onSubmit={submit}
-        onRemove={original ? () => remove(original) : undefined}
+        onRemove={original ? () => removeBase(original.id) : undefined}
         removeLabel="Remover da rotina"
         onClose={() => setEditing(null)}
       />

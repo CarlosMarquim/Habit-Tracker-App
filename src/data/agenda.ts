@@ -20,6 +20,21 @@ export class BlockTypeInUseError extends Error {
   }
 }
 
+/** O bloco usa um tipo que já foi apagado, em outro aparelho por exemplo. */
+export class BlockTypeGoneError extends Error {
+  constructor() {
+    super('Este tipo de bloco não existe mais.')
+    this.name = 'BlockTypeGoneError'
+  }
+}
+
+export class WeekHasDoneBlocksError extends Error {
+  constructor() {
+    super('Essa semana já tem bloco feito, então ela fica como está.')
+    this.name = 'WeekHasDoneBlocksError'
+  }
+}
+
 export async function listBlockTypes(db: SupabaseClient): Promise<BlockType[]> {
   const { data, error } = await db
     .from('block_types')
@@ -70,13 +85,13 @@ export type BaseBlockPatch = Partial<Omit<BaseBlock, 'id'>>
 /** Cria o bloco. Repetir com o mesmo id não cria outro. */
 export async function saveBaseBlock(db: SupabaseClient, block: BaseBlock): Promise<void> {
   const { error } = await db.from('base_blocks').upsert(baseBlockToRow(block))
-  if (error) throw error
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
 /** Grava só os campos que vieram. Se o bloco já foi apagado em outro aparelho, não o traz de volta. */
 export async function updateBaseBlock(db: SupabaseClient, id: string, patch: BaseBlockPatch): Promise<void> {
   const { error } = await db.from('base_blocks').update(baseBlockPatchToRow(patch)).eq('id', id)
-  if (error) throw error
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
 export async function deleteBaseBlock(db: SupabaseClient, id: string): Promise<void> {
@@ -179,4 +194,14 @@ export async function deleteWeekBlock(db: SupabaseClient, id: string): Promise<v
 export async function deleteWeek(db: SupabaseClient, weekStartDate: CalendarDate): Promise<void> {
   const { error } = await db.from('weeks').delete().eq('week_start', weekStartDate)
   if (error) throw error
+}
+
+/**
+ * Apaga a cópia da semana, para refazê-la, só se nenhum bloco dela foi feito. Confere no banco na hora:
+ * o bloco pode ter sido marcado em outro aparelho.
+ */
+export async function deleteUndoneWeek(db: SupabaseClient, weekStartDate: CalendarDate): Promise<void> {
+  const week = await getStoredWeek(db, weekStartDate)
+  if (week?.blocks.some((block) => block.done)) throw new WeekHasDoneBlocksError()
+  await deleteWeek(db, weekStartDate)
 }

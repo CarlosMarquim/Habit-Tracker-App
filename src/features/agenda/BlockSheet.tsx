@@ -40,6 +40,7 @@ export interface BlockSheetProps {
 const SUGGESTED_TYPES = ['Faculdade', 'Trabalho', 'Estudo', 'Treino']
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
 const DETAIL_MAX = 100
+const NO_TIME = 'Preencha o início e o fim.'
 const NEW_BLOCK: BlockDraft = { typeId: '', detail: null, day: 1, start: '08:00', end: '09:00' }
 
 /** Folha de criar e de editar bloco (BlocoAdicionar, BlocoEditar), da rotina base e da semana. */
@@ -77,7 +78,7 @@ interface BlockFormProps extends Omit<BlockSheetProps, 'open' | 'title' | 'onClo
 function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco', formId, editing, busy, run }: BlockFormProps) {
   const { types, saveType } = useBlockTypes()
   const [draft, setDraft] = useState(initial ?? NEW_BLOCK)
-  const [errors, setErrors] = useState<{ type?: string; time?: string }>({})
+  const [errors, setErrors] = useState<{ type?: string; start?: string; end?: string }>({})
   const [creatingType, setCreatingType] = useState(false)
   // As sugestões têm id fixo: se o tipo foi criado e o bloco falhou, tentar de novo usa o mesmo tipo.
   const [suggestions] = useState(() => SUGGESTED_TYPES.map((name) => ({ id: newId(), name })))
@@ -93,10 +94,11 @@ function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco',
   function submit() {
     const found: typeof errors = {}
     if (!options.some((option) => option.id === draft.typeId)) found.type = 'Escolha um tipo de bloco.'
-    if (draft.start === '' || draft.end === '') found.time = 'Preencha o início e o fim.'
-    else if (!isValidBlockTime(draft.start, draft.end)) found.time = 'O fim precisa ser depois do início.'
+    if (draft.start === '') found.start = NO_TIME
+    if (draft.end === '') found.end = NO_TIME
+    else if (draft.start !== '' && !isValidBlockTime(draft.start, draft.end)) found.end = 'O fim precisa ser depois do início.'
     setErrors(found)
-    if (found.type || found.time) return
+    if (found.type || found.start || found.end) return
 
     const suggestion = types.some((type) => type.id === draft.typeId) ? undefined : suggestions.find((s) => s.id === draft.typeId)
     void run('save', async () => {
@@ -152,8 +154,8 @@ function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco',
           />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <TextField label="Início" type="time" value={draft.start} disabled={busy !== null} onChange={(start) => change({ start })} />
-          <TextField label="Fim" type="time" value={draft.end} error={errors.time} disabled={busy !== null} onChange={(end) => change({ end })} />
+          <TextField label="Início" type="time" value={draft.start} error={errors.start} disabled={busy !== null} onChange={(start) => change({ start })} />
+          <TextField label="Fim" type="time" value={draft.end} error={errors.end} disabled={busy !== null} onChange={(end) => change({ end })} />
         </div>
         {editing ? null : <Button type="submit" size="lg" fullWidth loading={busy === 'save'} disabled={busy !== null}>Adicionar bloco</Button>}
       </form>

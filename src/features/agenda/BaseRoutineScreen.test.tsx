@@ -3,13 +3,13 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
-import { deleteBaseBlock, deleteWeek, saveBaseBlock, saveBlockType, updateBaseBlock } from '../../data/agenda'
+import { deleteBaseBlock, deleteUndoneWeek, saveBaseBlock, saveBlockType, updateBaseBlock } from '../../data/agenda'
 import { bank, bloco, resetBank, semana, tipo } from '../../test/agendaBank'
 import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
 vi.mock('../../data/agenda', async (original) => ({
-  BlockTypeInUseError: (await original<typeof import('../../data/agenda')>()).BlockTypeInUseError,
+  ...(await original<typeof import('../../data/agenda')>()),
   listBlockTypes: vi.fn(),
   listBaseBlocks: vi.fn(),
   listStoredWeeksFrom: vi.fn(),
@@ -19,7 +19,7 @@ vi.mock('../../data/agenda', async (original) => ({
   saveBaseBlock: vi.fn(),
   updateBaseBlock: vi.fn(),
   deleteBaseBlock: vi.fn(),
-  deleteWeek: vi.fn(),
+  deleteUndoneWeek: vi.fn(),
 }))
 
 const HOJE = '2026-12-21' // segunda
@@ -31,13 +31,20 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
+  localStorage.clear()
 })
 
 function abrir(start: Partial<typeof bank> = { types: [tipo('fac', 'Faculdade')] }) {
   resetBank(start)
+  return reabrir()
+}
+
+/** Como recarregar o app: cache novo, com o que está no banco. */
+function reabrir(user = 'u1') {
   return renderApp(<AppRoutes />, {
     route: '/agenda/rotina',
-    seed: [[['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks]],
+    seed: [[['profile'], { id: user, name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks]],
   })
 }
 
@@ -105,6 +112,15 @@ describe('rotina base', () => {
     await enviar()
     expect(screen.getByRole('alert')).toHaveTextContent('Preencha o início e o fim.')
     expect(saveBaseBlock).not.toHaveBeenCalled()
+    expect(screen.getByLabelText('Fim')).toBeInvalid()
+    expect(screen.getByLabelText('Início')).toBeValid()
+
+    horario('Fim', '10:00')
+    horario('Início', '')
+    await enviar()
+    expect(screen.getByLabelText('Início')).toBeInvalid()
+    expect(screen.getByLabelText('Início')).toHaveAccessibleDescription('Preencha o início e o fim.')
+    expect(screen.getByLabelText('Fim')).toBeValid()
   })
 
   it('editar grava só o que mudou', async () => {
@@ -247,6 +263,34 @@ describe('tipo dentro da folha do bloco', () => {
   })
 })
 
+describe('tipo que mudou por baixo da folha', () => {
+  it('"Novo tipo" que responde depois de fechado não troca o tipo escolhido', async () => {
+    abrir()
+    let responder = () => {}
+    vi.mocked(saveBlockType).mockReturnValueOnce(new Promise<void>((resolve) => (responder = resolve)))
+    await adicionarEm('Segunda')
+    await userEvent.click(botao('Novo tipo'))
+    await userEvent.type(screen.getByRole('textbox', { name: 'Nome' }), 'Jiu-jitsu')
+    await userEvent.click(botao('Criar tipo'))
+    await userEvent.click(within(folha('Novo tipo')!).getByRole('button', { name: 'Fechar' }))
+    await userEvent.click(botao('Faculdade'))
+    await act(async () => responder())
+    expect(botao('Faculdade')).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  it('tipo apagado em outro aparelho: a falha relê os tipos', async () => {
+    abrir({ types: [tipo('fac', 'Faculdade'), tipo('tre', 'Treino', 'musgo')] })
+    bank.types = [tipo('fac', 'Faculdade')]
+    await adicionarEm('Segunda')
+    await userEvent.click(botao('Treino'))
+    await enviar()
+    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Treino' })).toBeNull())
+    await enviar()
+    expect(screen.getByRole('alert')).toHaveTextContent('Escolha um tipo de bloco.')
+  })
+})
+
 describe('aviso de rotina mudada', () => {
   const comSemanas = (weeks: typeof bank.weeks) => abrir({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')], weeks })
   async function mudarRotina() {
@@ -288,12 +332,12 @@ describe('aviso de rotina mudada', () => {
     await userEvent.click(refazer('28 de dezembro a 3 de janeiro'))
     expect(screen.getByRole('alertdialog')).toHaveTextContent('28 de dezembro a 3 de janeiro')
     await userEvent.click(botao('Cancelar'))
-    expect(deleteWeek).not.toHaveBeenCalled()
+    expect(deleteUndoneWeek).not.toHaveBeenCalled()
 
     await userEvent.click(refazer('28 de dezembro a 3 de janeiro'))
     await userEvent.click(botao('Refazer semana'))
     await waitFor(() => expect(bank.weeks.map((w) => w.weekStart)).toEqual(['2026-12-21']))
-    expect(deleteWeek).toHaveBeenCalledTimes(1)
+    expect(deleteUndoneWeek).toHaveBeenCalledTimes(1)
     await waitFor(() => expect(screen.queryByRole('group', { name: '28 de dezembro a 3 de janeiro' })).toBeNull())
     expect(refazer('21 a 27 de dezembro')).toBeInTheDocument()
     // a cópia também sai do cache que a aba Agenda lê
@@ -302,10 +346,98 @@ describe('aviso de rotina mudada', () => {
     expect(queryClient.getQueryData(['week', '2026-12-21'])).toEqual(semana('2026-12-21'))
   })
 
+  it('bloco feito em outro aparelho: refazer é recusado, diz por quê e a semana sai do aviso', async () => {
+    comSemanas([semana('2026-12-21'), semana('2026-12-28')])
+    await mudarRotina()
+    bank.weeks = [semana('2026-12-21', true), semana('2026-12-28')]
+    await userEvent.click(refazer('21 a 27 de dezembro'))
+    await userEvent.click(botao('Refazer semana'))
+    expect(await screen.findByText('Essa semana já tem bloco feito, então ela fica como está.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+    expect(bank.weeks).toHaveLength(2)
+    await waitFor(() => expect(screen.queryByRole('group', { name: '21 a 27 de dezembro' })).toBeNull())
+    expect(refazer('28 de dezembro a 3 de janeiro')).toBeInTheDocument()
+  })
+
+  it('a pergunta fecha se a semana sai do aviso, e não reabre se ela voltar', async () => {
+    const { queryClient } = comSemanas([semana('2026-12-28')])
+    await mudarRotina()
+    await userEvent.click(refazer('28 de dezembro a 3 de janeiro'))
+    act(() => void queryClient.setQueryData(['weeksFrom', HOJE], []))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+    act(() => void queryClient.setQueryData(['weeksFrom', HOJE], [semana('2026-12-28')]))
+    expect(await screen.findByText(MUDOU)).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('sair da tela e voltar mantém o aviso', async () => {
+    comSemanas([semana('2026-12-28')])
+    await mudarRotina()
+    await userEvent.click(botao('Voltar'))
+    await userEvent.click(botao('Rotina base'))
+    expect(await screen.findByText(MUDOU)).toBeInTheDocument()
+  })
+
+  it('recarregar mantém o aviso, só para a mesma conta', async () => {
+    const { unmount } = comSemanas([semana('2026-12-28')])
+    await mudarRotina()
+    expect(await screen.findByText(MUDOU)).toBeInTheDocument()
+    unmount()
+    const outra = reabrir('u2')
+    expect(screen.queryByText(MUDOU)).toBeNull()
+    outra.unmount()
+    reabrir()
+    expect(refazer('28 de dezembro a 3 de janeiro')).toBeInTheDocument()
+  })
+
+  it('sem armazenamento no aparelho, o aviso ainda vale até fechar o app', async () => {
+    for (const metodo of ['getItem', 'setItem', 'removeItem'] as const) {
+      vi.spyOn(Storage.prototype, metodo).mockImplementation(() => {
+        throw new Error('bloqueado')
+      })
+    }
+    comSemanas([semana('2026-12-28')])
+    await mudarRotina()
+    await userEvent.click(botao('Voltar'))
+    await userEvent.click(botao('Rotina base'))
+    expect(await screen.findByText(MUDOU)).toBeInTheDocument()
+    await userEvent.click(botao('Manter como estão'))
+    expect(screen.queryByText(MUDOU)).toBeNull()
+  })
+
+  it('"Manter como estão" dispensa o aviso; outra mudança na rotina oferece de novo', async () => {
+    const { unmount } = comSemanas([semana('2026-12-28')])
+    await mudarRotina()
+    await userEvent.click(await screen.findByRole('button', { name: 'Manter como estão' }))
+    expect(screen.queryByText(MUDOU)).toBeNull()
+    expect(deleteUndoneWeek).not.toHaveBeenCalled()
+    unmount()
+    reabrir()
+    expect(screen.queryByText(MUDOU)).toBeNull()
+
+    await adicionarEm('Terça')
+    await userEvent.click(botao('Faculdade'))
+    await enviar()
+    expect(await screen.findByText(MUDOU)).toBeInTheDocument()
+  })
+
+  it('semana criada ou refeita depois da mudança já segue a rotina e não entra no aviso', async () => {
+    const { unmount } = comSemanas([semana('2026-12-21'), semana('2026-12-28')])
+    await mudarRotina()
+    await userEvent.click(refazer('21 a 27 de dezembro'))
+    await userEvent.click(botao('Refazer semana'))
+    await waitFor(() => expect(bank.weeks).toHaveLength(1))
+    unmount()
+    bank.weeks = [semana('2026-12-21'), semana('2026-12-28'), semana('2027-01-04')]
+    reabrir()
+    expect(refazer('28 de dezembro a 3 de janeiro')).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Refazer a partir da nova rotina' })).toHaveLength(1)
+  })
+
   it('se refazer falhar, a semana volta ao aviso', async () => {
     comSemanas([semana('2026-12-28')])
     await mudarRotina()
-    vi.mocked(deleteWeek).mockRejectedValueOnce(new Error('sem rede'))
+    vi.mocked(deleteUndoneWeek).mockRejectedValueOnce(new Error('sem rede'))
     await userEvent.click(refazer('28 de dezembro a 3 de janeiro'))
     await userEvent.click(botao('Refazer semana'))
     expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
@@ -315,7 +447,7 @@ describe('aviso de rotina mudada', () => {
 
 it('da Agenda se chega à rotina base, e dela aos tipos', async () => {
   resetBank()
-  renderApp(<AppRoutes />, { route: '/agenda' })
+  renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }]] })
   await userEvent.click(botao('Rotina base'))
   expect(screen.getByRole('heading', { level: 1, name: 'Rotina base' })).toBeInTheDocument()
   await userEvent.click(await screen.findByRole('button', { name: 'Tipos de bloco' }))

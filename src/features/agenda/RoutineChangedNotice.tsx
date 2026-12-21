@@ -8,11 +8,14 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog'
 export interface RoutineChangedNoticeProps {
   weeks: CalendarDate[]
   onRedo: (weekStart: CalendarDate) => void
+  onKeep: () => void
 }
 
 /** Aviso RotinaMudou: as semanas que têm cópia própria e ficaram com o plano antigo. Sem nenhuma, não aparece. */
-export function RoutineChangedNotice({ weeks, onRedo }: RoutineChangedNoticeProps) {
+export function RoutineChangedNotice({ weeks, onRedo, onKeep }: RoutineChangedNoticeProps) {
   const [confirming, setConfirming] = useState<CalendarDate | null>(null)
+  // A semana saiu do aviso com a pergunta aberta: a pergunta já não vale, nem se a semana voltar.
+  if (confirming !== null && !weeks.includes(confirming)) setConfirming(null)
   if (weeks.length === 0) return null
   return (
     <>
@@ -28,6 +31,7 @@ export function RoutineChangedNotice({ weeks, onRedo }: RoutineChangedNoticeProp
         </Card>
       ))}
       <p className="lm-sheet__note">Refazer descarta os ajustes daquela semana.</p>
+      <Button variant="ghost" fullWidth onClick={onKeep}>Manter como estão</Button>
       <ConfirmDialog
         open={confirming !== null}
         tone="neutral"

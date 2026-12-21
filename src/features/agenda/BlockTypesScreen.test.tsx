@@ -10,7 +10,7 @@ import { CATEGORY_COLORS } from '../../ui/categoryColors'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
 vi.mock('../../data/agenda', async (original) => ({
-  BlockTypeInUseError: (await original<typeof import('../../data/agenda')>()).BlockTypeInUseError,
+  ...(await original<typeof import('../../data/agenda')>()),
   listBlockTypes: vi.fn(),
   listBaseBlocks: vi.fn(),
   listStoredWeeksFrom: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock('../../data/agenda', async (original) => ({
   saveBaseBlock: vi.fn(),
   updateBaseBlock: vi.fn(),
   deleteBaseBlock: vi.fn(),
-  deleteWeek: vi.fn(),
+  deleteUndoneWeek: vi.fn(),
 }))
 
 const AVISO_FALHA = 'Não deu para salvar. Tente de novo.'

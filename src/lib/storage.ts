@@ -14,3 +14,11 @@ export function setFlag(key: string): void {
     // sem armazenamento: a marca simplesmente não persiste
   }
 }
+
+export function clearFlag(key: string): void {
+  try {
+    localStorage.removeItem(key)
+  } catch {
+    // sem armazenamento: não havia marca para apagar
+  }
+}

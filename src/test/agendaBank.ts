@@ -30,7 +30,7 @@ export function resetBank(start: Partial<typeof bank> = {}) {
     bank.types = bank.types.filter((t) => t.id !== id)
   })
   vi.mocked(agenda.saveBaseBlock).mockReset().mockImplementation(async (_db, block) => {
-    if (!bank.types.some((t) => t.id === block.typeId)) throw new Error('chave estrangeira')
+    if (!bank.types.some((t) => t.id === block.typeId)) throw new agenda.BlockTypeGoneError()
     bank.base = upsert(bank.base, block)
   })
   vi.mocked(agenda.updateBaseBlock).mockReset().mockImplementation(async (_db, id, patch) => {
@@ -39,7 +39,8 @@ export function resetBank(start: Partial<typeof bank> = {}) {
   vi.mocked(agenda.deleteBaseBlock).mockReset().mockImplementation(async (_db, id) => {
     bank.base = bank.base.filter((b) => b.id !== id)
   })
-  vi.mocked(agenda.deleteWeek).mockReset().mockImplementation(async (_db, start) => {
+  vi.mocked(agenda.deleteUndoneWeek).mockReset().mockImplementation(async (_db, start) => {
+    if (bank.weeks.some((w) => w.weekStart === start && w.blocks.some((b) => b.done))) throw new agenda.WeekHasDoneBlocksError()
     bank.weeks = bank.weeks.filter((w) => w.weekStart !== start)
   })
 }

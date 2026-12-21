@@ -1,9 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { materializeWeek, setBlockDone, type BaseBlock } from '../domain/agenda'
 import {
+  BlockTypeGoneError,
   BlockTypeInUseError,
   deleteBaseBlock,
   deleteBlockType,
+  deleteUndoneWeek,
   deleteWeek,
   deleteWeekBlock,
   getStoredWeek,
@@ -16,6 +18,7 @@ import {
   saveWeekCopy,
   updateBaseBlock,
   updateBlockType,
+  WeekHasDoneBlocksError,
 } from './agenda'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 import type { BlockType } from './records'
@@ -205,6 +208,32 @@ describe('agenda (banco real)', () => {
 
     const stored = await getStoredWeek(a.db, '2026-12-21')
     expect(stored?.blocks.map((x) => x.id)).toEqual([`${newBase[0].id}@2026-12-24`])
+  })
+
+  it('refazer recusa a semana com bloco feito e apaga a que não tem', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const blocks = materializeWeek('2026-12-21', [makeBase(type.id), makeBase(type.id, { weekday: 2 })])
+    await saveWeekCopy(a.db, '2026-12-21', blocks)
+    await saveWeekBlock(a.db, setBlockDone(blocks[0], true))
+
+    await expect(deleteUndoneWeek(a.db, '2026-12-21')).rejects.toBeInstanceOf(WeekHasDoneBlocksError)
+    expect((await getStoredWeek(a.db, '2026-12-21'))?.blocks).toHaveLength(2)
+
+    await saveWeekBlock(a.db, setBlockDone(blocks[0], false))
+    await deleteUndoneWeek(a.db, '2026-12-21')
+    expect(await getStoredWeek(a.db, '2026-12-21')).toBeNull()
+    await expect(deleteUndoneWeek(a.db, '2026-12-21')).resolves.toBeUndefined()
+  })
+
+  it('bloco com tipo que não existe mais falha com BlockTypeGoneError', async () => {
+    const type = makeType()
+    await saveBlockType(a.db, type)
+    const block = makeBase(type.id)
+    await saveBaseBlock(a.db, block)
+    const gone = crypto.randomUUID()
+    await expect(saveBaseBlock(a.db, makeBase(gone))).rejects.toBeInstanceOf(BlockTypeGoneError)
+    await expect(updateBaseBlock(a.db, block.id, { typeId: gone })).rejects.toBeInstanceOf(BlockTypeGoneError)
   })
 
   it('lista as semanas planejadas a partir de uma data', async () => {

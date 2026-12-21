@@ -1,25 +1,30 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useOptimistic } from '../../app/useOptimistic'
+import { useToast } from '../../app/useToast'
 import { useToday } from '../../app/useToday'
 import {
+  BlockTypeGoneError,
   BlockTypeInUseError,
   deleteBaseBlock,
   deleteBlockType,
-  deleteWeek,
+  deleteUndoneWeek,
+  listStoredWeeksFrom,
   saveBaseBlock,
   saveBlockType,
   updateBaseBlock,
   updateBlockType,
+  WeekHasDoneBlocksError,
   type BaseBlockPatch,
   type BlockTypePatch,
 } from '../../data/agenda'
-import { baseBlocksQuery, blockTypesQuery, storedWeeksFromQuery } from '../../data/queries'
+import { baseBlocksQuery, blockTypesQuery, profileQuery, storedWeeksFromQuery } from '../../data/queries'
 import type { BlockType } from '../../data/records'
 import { supabase } from '../../data/supabase'
 import { weeksToOfferRedo, type BaseBlock, type StoredWeek } from '../../domain/agenda'
 import { weekStart, type CalendarDate } from '../../domain/dates'
 import { CATEGORY_COLORS, categoryOf } from '../../ui/categoryColors'
 import type { CategoryColor } from '../../ui/ColorSwatches'
+import { clearOutdated, markOutdated, useIsOutdated } from './outdatedWeeks'
 
 /**
  * Todas as gravações da agenda (tipos, rotina base e semanas) usam o mesmo escopo: saem em ordem, então
@@ -86,14 +91,21 @@ export interface Routine extends Omit<BlockTypes, 'query'> {
   /** A promessa falha se o banco recusar. */
   saveBase(write: Write<BaseBlock, BaseBlockPatch>): Promise<void>
   removeBase(id: string): Promise<void>
-  /** Semanas com cópia própria que dá para refazer a partir da rotina. */
+  /** Semanas que ficaram com o plano de antes da última mudança na rotina e ainda dá para refazer. */
   redoWeeks: CalendarDate[]
-  /** Apaga a cópia da semana. A nova nasce quando a semana for aberta. */
+  /** Apaga a cópia da semana, se nada nela foi feito. A nova nasce quando a semana for aberta. */
   redoWeek(weekStart: CalendarDate): void
+  /** Para de oferecer `redoWeeks`, até a rotina mudar de novo. */
+  keepWeeks(): void
 }
 
 export function useRoutine(): Routine {
   const today = useToday()
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  const profileResult = useQuery(profileQuery(supabase))
+  const userId = profileResult.data?.id
+  const isOutdated = useIsOutdated(userId)
   const { query: typesQuery, ...blockTypes } = useBlockTypes()
   const baseQuery = useQuery(baseBlocksQuery(supabase))
   const weeksQuery = useQuery(storedWeeksFromQuery(supabase, weekStart(today)))
@@ -101,10 +113,23 @@ export function useRoutine(): Routine {
   // Mudar a rotina também relê as semanas: o aviso não pode oferecer refazer uma que já tem bloco feito.
   const baseKeys = [['baseBlocks'], ['weeksFrom']]
 
+  /**
+   * Lembra quais semanas já existiam. Faz parte da gravação: vale mesmo se a pessoa sair da tela, e uma
+   * semana criada logo depois, que espera a vez no mesmo escopo, não entra.
+   */
+  async function rememberWeeks() {
+    if (userId === undefined) return
+    const stored = await listStoredWeeksFrom(supabase, weekStart(today)).catch(() => weeksQuery.data ?? [])
+    markOutdated(userId, weeksToOfferRedo(stored, today))
+  }
+
   const save = useOptimistic<Write<BaseBlock, BaseBlockPatch>>({
     scope: AGENDA_SCOPE,
-    mutate: (write) =>
-      'create' in write ? saveBaseBlock(supabase, write.create) : updateBaseBlock(supabase, write.id, write.patch),
+    mutate: async (write) => {
+      if ('create' in write) await saveBaseBlock(supabase, write.create)
+      else await updateBaseBlock(supabase, write.id, write.patch)
+      await rememberWeeks()
+    },
     apply: (queryClient, write) =>
       queryClient.setQueryData<BaseBlock[]>(['baseBlocks'], (list) => list && applyWrite(list, write).sort(byDayAndTime)),
     keys: baseKeys,
@@ -112,7 +137,10 @@ export function useRoutine(): Routine {
 
   const remove = useOptimistic<string>({
     scope: AGENDA_SCOPE,
-    mutate: (id) => deleteBaseBlock(supabase, id),
+    mutate: async (id) => {
+      await deleteBaseBlock(supabase, id)
+      await rememberWeeks()
+    },
     apply: (queryClient, id) =>
       queryClient.setQueryData<BaseBlock[]>(['baseBlocks'], (list) => list?.filter((block) => block.id !== id)),
     keys: baseKeys,
@@ -120,21 +148,41 @@ export function useRoutine(): Routine {
 
   const redo = useOptimistic<CalendarDate>({
     scope: AGENDA_SCOPE,
-    mutate: (start) => deleteWeek(supabase, start),
+    mutate: async (start) => {
+      await deleteUndoneWeek(supabase, start)
+      if (userId !== undefined) clearOutdated(userId, [start])
+    },
     apply: (queryClient, start) => {
       queryClient.setQueryData<StoredWeek | null>(['week', start], null)
       queryClient.setQueriesData<StoredWeek[]>({ queryKey: ['weeksFrom'] }, (list) => list?.filter((week) => week.weekStart !== start))
     },
     keys: [['week'], ['weeksFrom']],
+    explained: (error) => error instanceof WeekHasDoneBlocksError,
   })
+
+  const redoWeeks = weeksToOfferRedo(weeksQuery.data ?? [], today).filter(isOutdated)
 
   return {
     ...blockTypes,
-    queries: [typesQuery, baseQuery],
+    queries: [typesQuery, baseQuery, profileResult],
     base: baseQuery.data ?? [],
-    saveBase: save.runAsync,
+    async saveBase(write) {
+      try {
+        await save.runAsync(write)
+      } catch (error) {
+        if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+        throw error
+      }
+    },
     removeBase: remove.runAsync,
-    redoWeeks: weeksToOfferRedo(weeksQuery.data ?? [], today),
-    redoWeek: redo.run,
+    redoWeeks,
+    redoWeek(start) {
+      redo.runAsync(start).catch((error: unknown) => {
+        if (error instanceof WeekHasDoneBlocksError) toast.show({ message: error.message, icon: 'cadeado' })
+      })
+    },
+    keepWeeks() {
+      if (userId !== undefined) clearOutdated(userId, redoWeeks)
+    },
   }
 }

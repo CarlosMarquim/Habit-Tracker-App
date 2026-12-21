@@ -2,9 +2,15 @@ import { useEffect, useRef, useState } from 'react'
 
 export type SheetAction = 'save' | 'remove'
 
+interface WriteCallbacks {
+  /** Deu certo com a folha ainda aberta. */
+  onSaved?: () => void
+  onError?: (error: unknown) => void
+}
+
 export interface SheetWrite {
   busy: SheetAction | null
-  run(action: SheetAction, write: () => void | Promise<void>, onError?: (error: unknown) => void): Promise<void>
+  run(action: SheetAction, write: () => void | Promise<void>, then?: WriteCallbacks): Promise<void>
 }
 
 /**
@@ -23,13 +29,16 @@ export function useSheetWrite(onClose: () => void): SheetWrite {
     }
   }, [])
 
-  async function run(action: SheetAction, write: () => void | Promise<void>, onError?: (error: unknown) => void) {
+  async function run(action: SheetAction, write: () => void | Promise<void>, { onSaved, onError }: WriteCallbacks = {}) {
     if (locked.current) return
     locked.current = true
     setBusy(action)
     try {
       await write()
-      if (mounted.current) onClose()
+      if (mounted.current) {
+        onSaved?.()
+        onClose()
+      }
     } catch (error) {
       onError?.(error) // o aviso e o desfazer são de quem gravou
     } finally {
