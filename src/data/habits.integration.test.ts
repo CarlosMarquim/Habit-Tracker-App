@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { archiveHabit } from '../domain/habits'
-import { deleteHabit, listDone, listHabits, saveHabit, saveHabits, setHabitDone } from './habits'
+import { deleteHabit, listDone, listHabits, reorderHabits, saveHabit, saveHabits, setHabitDone, updateHabit } from './habits'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 import type { HabitRecord } from './records'
 
@@ -145,5 +145,46 @@ describe('hábitos (banco real)', () => {
     expect(await listHabits(b.db)).toEqual([])
 
     for (const h of [um, dois, tres]) await deleteHabit(a.db, h.id)
+  })
+
+  it('updateHabit muda só as colunas enviadas, não mexe na linha de outro usuário e não recria apagado', async () => {
+    const habit = makeHabit({ name: 'Original', icon: 'livro', targetText: '10 min', position: 7 })
+    await saveHabit(a.db, habit)
+
+    await updateHabit(a.db, habit.id, { name: 'Novo nome' })
+    let [row] = await listHabits(a.db)
+    expect(row).toEqual({ ...habit, name: 'Novo nome' })
+
+    await updateHabit(a.db, habit.id, { periods: [{ start: '2026-12-01', end: '2026-12-10' }], targetText: null })
+    ;[row] = await listHabits(a.db)
+    expect(row).toEqual({ ...habit, name: 'Novo nome', targetText: null, periods: [{ start: '2026-12-01', end: '2026-12-10' }] })
+
+    await updateHabit(b.db, habit.id, { name: 'Invadido' }).catch(() => {})
+    ;[row] = await listHabits(a.db)
+    expect(row.name).toBe('Novo nome')
+
+    await deleteHabit(a.db, habit.id)
+    await updateHabit(a.db, habit.id, { name: 'Fantasma' }).catch(() => {})
+    expect(await listHabits(a.db)).toEqual([])
+  })
+
+  it('reorderHabits muda só a posição, relê o banco e não recria nem desarquiva', async () => {
+    const x = makeHabit({ name: 'X', position: 1 })
+    const y = makeHabit({ name: 'Y', position: 2 })
+    const z = makeHabit({ name: 'Z', position: 3 })
+    const w = makeHabit({ name: 'W', position: 4 })
+    await saveHabits(a.db, [x, y, z, w])
+    // em outro aparelho: Y foi arquivado, W foi apagado e X foi renomeado
+    await updateHabit(a.db, y.id, { periods: [{ start: '2026-12-01', end: '2026-12-05' }] })
+    await updateHabit(a.db, x.id, { name: 'X novo' })
+    await deleteHabit(a.db, w.id)
+
+    await reorderHabits(a.db, [z.id, w.id, x.id]) // este aparelho ainda conhece o W
+    const listed = await listHabits(a.db)
+    expect(listed.map((h) => [h.name, h.position])).toEqual([['Z', 1], ['X novo', 2], ['Y', 3]])
+    expect(listed[2].periods).toEqual([{ start: '2026-12-01', end: '2026-12-05' }])
+    expect(listed.some((h) => h.id === w.id)).toBe(false)
+
+    for (const h of [x, y, z]) await deleteHabit(a.db, h.id)
   })
 })

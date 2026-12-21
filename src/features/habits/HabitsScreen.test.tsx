@@ -2,7 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { deleteHabit, listDone, saveHabits } from '../../data/habits'
+import { deleteHabit, listDone, reorderHabits, saveHabits, updateHabit } from '../../data/habits'
 import type { HabitRecord } from '../../data/records'
 import type { DoneIndex } from '../../domain/habits'
 import { feitos, habito, seedHabitos } from '../../test/habitData'
@@ -14,6 +14,8 @@ vi.mock('../../data/habits', async (original) => ({
   ...(await original<typeof import('../../data/habits')>()),
   listDone: vi.fn(),
   saveHabits: vi.fn(),
+  updateHabit: vi.fn(),
+  reorderHabits: vi.fn(),
   deleteHabit: vi.fn(),
   setHabitDone: vi.fn(),
 }))
@@ -30,6 +32,8 @@ beforeEach(() => {
   vi.mocked(saveHabits).mockReset().mockImplementation(async (_db, habits) => {
     for (const h of habits) banco = [...banco.filter((x) => x.id !== h.id), h]
   })
+  vi.mocked(updateHabit).mockReset().mockResolvedValue()
+  vi.mocked(reorderHabits).mockReset().mockResolvedValue()
   vi.mocked(deleteHabit).mockReset().mockImplementation(async (_db, id) => {
     banco = banco.filter((h) => h.id !== id)
   })
@@ -112,10 +116,11 @@ it('editar troca nome, ícone e meta e grava só esse hábito', async () => {
   await user.clear(within(folha).getByLabelText('Meta (opcional)'))
   await user.click(within(folha).getByRole('button', { name: 'Salvar' }))
 
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(1))
-  const [, gravados] = vi.mocked(saveHabits).mock.calls[0]
-  expect(gravados).toEqual([{ ...ler, name: 'Ler um livro', targetText: null }])
-  expect(screen.getByText('Ler um livro')).toBeInTheDocument()
+  // só os campos que mudaram vão para o banco
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
+  expect(updateHabit).toHaveBeenCalledWith(expect.anything(), 'ler', { name: 'Ler um livro', targetText: null })
+  expect(saveHabits).not.toHaveBeenCalled()
+  expect(await screen.findByText('Ler um livro')).toBeInTheDocument()
 })
 
 it('apagar pede confirmação com o nome do hábito', async () => {
@@ -151,8 +156,8 @@ it('arquivar tira da lista ativa e põe em Arquivados; desarquivar volta a parti
   await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('button', { name: 'Arquivar hábito' }))
 
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(1))
-  expect(vi.mocked(saveHabits).mock.calls[0][1][0].periods).toEqual([{ start: INICIO, end: HOJE }])
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
+  expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'ler', { periods: [{ start: INICIO, end: HOJE }] })
   expect(screen.getByText('1 ativo')).toBeInTheDocument()
   expect(screen.queryByRole('checkbox', { name: /^Ler:/ })).not.toBeInTheDocument()
 
@@ -161,9 +166,9 @@ it('arquivar tira da lista ativa e põe em Arquivados; desarquivar volta a parti
   expect(screen.getByText('Quem você desarquiva volta a marcar a partir de hoje.')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Desarquivar Ler' }))
 
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(2))
   // arquivado hoje e desarquivado hoje: o período antigo simplesmente volta a ficar aberto
-  expect(vi.mocked(saveHabits).mock.calls[1][1][0].periods).toEqual([{ start: INICIO, end: null }])
+  expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'ler', { periods: [{ start: INICIO, end: null }] })
   expect(screen.getByText('2 ativos')).toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: /^Ler:/ })).toBeInTheDocument()
 })
@@ -175,11 +180,13 @@ it('desarquivar um hábito pausado antes abre um período novo que começa hoje'
   await user.click(screen.getByRole('button', { name: 'Arquivados · 1' }))
   expect(screen.getByText('Pausado em 2 de dezembro')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Desarquivar Rezar' }))
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(1))
-  expect(vi.mocked(saveHabits).mock.calls[0][1][0].periods).toEqual([
-    { start: '2026-11-01', end: '2026-12-02' },
-    { start: HOJE, end: null },
-  ])
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
+  expect(updateHabit).toHaveBeenCalledWith(expect.anything(), 'rezar', {
+    periods: [
+      { start: '2026-11-01', end: '2026-12-02' },
+      { start: HOJE, end: null },
+    ],
+  })
 })
 
 it('arquivar no próprio dia da criação ainda deixa desarquivar', async () => {
@@ -187,13 +194,13 @@ it('arquivar no próprio dia da criação ainda deixa desarquivar', async () => 
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Editar Beber água' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('button', { name: 'Arquivar hábito' }))
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(1))
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
 
   await user.click(screen.getByRole('button', { name: 'Arquivados · 1' }))
   expect(screen.getByText('Beber água')).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Desarquivar Beber água' }))
-  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(2))
-  expect(vi.mocked(saveHabits).mock.calls[1][1][0].periods).toEqual([{ start: HOJE, end: null }])
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(2))
+  expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'agua', { periods: [{ start: HOJE, end: null }] })
   expect(screen.getByRole('checkbox', { name: /^Beber água:/ })).toBeInTheDocument()
 })
 
@@ -233,11 +240,113 @@ it('quem só tem hábitos arquivados vê o que fazer, sem contagem zerada', asyn
 
 it('falha ao gravar desfaz a mudança e avisa', async () => {
   abrir([ler, treinar])
-  vi.mocked(saveHabits).mockRejectedValue(new Error('sem rede'))
+  vi.mocked(updateHabit).mockRejectedValue(new Error('sem rede'))
   const user = userEvent.setup()
   await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('button', { name: 'Arquivar hábito' }))
   expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: /^Ler:/ })).toBeInTheDocument()
   expect(screen.getByText('2 ativos')).toBeInTheDocument()
+})
+
+it('editar falha e depois arquivar dá certo: o nome que falhou não vai para o banco nem fica na tela', async () => {
+  abrir([ler, treinar])
+  vi.mocked(updateHabit).mockRejectedValueOnce(new Error('sem rede'))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  let folha = screen.getByRole('dialog', { name: 'Editar hábito' })
+  await user.clear(within(folha).getByLabelText('Nome'))
+  await user.type(within(folha).getByLabelText('Nome'), 'Nome que falhou')
+  await user.click(within(folha).getByRole('button', { name: 'Salvar' }))
+  expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('button', { name: 'Fechar' }))
+
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  folha = await screen.findByRole('dialog', { name: 'Editar hábito' })
+  await user.click(within(folha).getByRole('button', { name: 'Arquivar hábito' }))
+
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(2))
+  expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'ler', { periods: [{ start: INICIO, end: HOJE }] })
+  await user.click(screen.getByRole('button', { name: 'Arquivados · 1' }))
+  expect(screen.getByText('Ler')).toBeInTheDocument()
+  expect(screen.queryByText('Nome que falhou')).not.toBeInTheDocument()
+})
+
+it('reordenar falha e depois editar dá certo: sem posições repetidas e sem mandar a posição', async () => {
+  abrir([{ ...ler, position: 1 }, { ...treinar, position: 2 }])
+  vi.mocked(reorderHabits).mockRejectedValueOnce(new Error('sem rede'))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar ordem' }))
+  await user.click(screen.getByRole('button', { name: 'Descer Ler' }))
+  await user.click(screen.getByRole('button', { name: 'Concluir' }))
+  expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
+  expect(reorderHabits).toHaveBeenCalledWith(expect.anything(), ['treinar', 'ler'])
+
+  await user.click(screen.getByRole('button', { name: 'Editar Treinar' }))
+  const folha = await screen.findByRole('dialog', { name: 'Editar hábito' })
+  await user.clear(within(folha).getByLabelText('Nome'))
+  await user.type(within(folha).getByLabelText('Nome'), 'Correr')
+  await user.click(within(folha).getByRole('button', { name: 'Salvar' }))
+  await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(1))
+  expect(updateHabit).toHaveBeenCalledWith(expect.anything(), 'treinar', { name: 'Correr' })
+})
+
+it('criar fica aberto até gravar, bloqueia o segundo envio e fecha no sucesso', async () => {
+  abrir([ler])
+  let termina!: () => void
+  vi.mocked(saveHabits).mockReturnValue(new Promise<void>((resolve) => (termina = resolve)))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Criar hábito' }))
+  await user.type(screen.getByLabelText('Nome'), 'Rezar{Enter}{Enter}')
+  const folha = screen.getByRole('dialog', { name: 'Novo hábito' })
+  const botao = within(folha).getByRole('button', { name: /Criar hábito|Salvando/ })
+  expect(botao).toBeDisabled()
+  await user.click(botao)
+  expect(saveHabits).toHaveBeenCalledTimes(1)
+  expect(screen.getByRole('dialog', { name: 'Novo hábito' })).toBeInTheDocument()
+
+  termina()
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Novo hábito' })).not.toBeInTheDocument())
+})
+
+it('criar que falha mantém a folha aberta com o texto digitado', async () => {
+  abrir([ler])
+  vi.mocked(saveHabits).mockRejectedValue(new Error('sem rede'))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Criar hábito' }))
+  await user.type(screen.getByLabelText('Nome'), 'Rezar')
+  await user.type(screen.getByLabelText('Meta (opcional)'), '10 minutos')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Criar hábito' }))
+
+  expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nome')).toHaveValue('Rezar')
+  expect(screen.getByLabelText('Meta (opcional)')).toHaveValue('10 minutos')
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Criar hábito' })).toBeEnabled()
+  // o hábito que não foi gravado não fica na lista
+  expect(screen.queryByRole('checkbox', { name: /^Rezar:/ })).not.toBeInTheDocument()
+})
+
+it('fechar a folha enquanto grava é possível, e o resultado tardio não reabre nem fecha outra folha', async () => {
+  abrir([ler])
+  let termina!: () => void
+  vi.mocked(saveHabits).mockReturnValue(new Promise<void>((resolve) => (termina = resolve)))
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Criar hábito' }))
+  await user.type(screen.getByLabelText('Nome'), 'Rezar')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Criar hábito' }))
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Fechar' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+  // abre outra folha enquanto a gravação antiga ainda não terminou
+  await user.click(screen.getByRole('button', { name: 'Criar hábito' }))
+  termina()
+  await Promise.resolve()
+  await waitFor(() => expect(saveHabits).toHaveBeenCalledTimes(1))
+  expect(screen.getByRole('dialog', { name: 'Novo hábito' })).toBeInTheDocument()
+})
+
+it('na tela vazia, "Criar outro" abre a folha de criar', async () => {
+  abrir([])
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Criar outro' }))
+  expect(screen.getByRole('dialog', { name: 'Novo hábito' })).toBeInTheDocument()
 })

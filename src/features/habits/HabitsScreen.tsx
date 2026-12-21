@@ -68,7 +68,7 @@ function HabitsContent({ view, onView, onCreate, onEdit, onOrder }: HabitsConten
   const toggle = useToggleHabit()
   const { create, unarchive } = useHabitActions()
 
-  if (habits.length === 0) return <Suggestions onAdd={(suggestion) => void create([suggestion])} />
+  if (habits.length === 0) return <Suggestions onAdd={(suggestion) => void create([suggestion])} onCreate={onCreate} />
 
   const selector = <SegmentedControl label="Ver hábitos" options={VIEWS} value={view} onChange={(value) => onView(value as View)} />
   if (view === 'mes') {
@@ -122,7 +122,7 @@ function HabitsContent({ view, onView, onCreate, onEdit, onOrder }: HabitsConten
   )
 }
 
-function Suggestions({ onAdd }: { onAdd: (suggestion: (typeof HABIT_SUGGESTIONS)[number]) => void }) {
+function Suggestions({ onAdd, onCreate }: { onAdd: (suggestion: (typeof HABIT_SUGGESTIONS)[number]) => void; onCreate: () => void }) {
   return (
     <>
       <p className="m-0 text-body text-label-2">Escolha o primeiro hábito. Toque para adicionar.</p>
@@ -146,6 +146,7 @@ function Suggestions({ onAdd }: { onAdd: (suggestion: (typeof HABIT_SUGGESTIONS)
           />
         ))}
       </div>
+      <Button variant="secondary" fullWidth onClick={onCreate}>Criar outro</Button>
     </>
   )
 }

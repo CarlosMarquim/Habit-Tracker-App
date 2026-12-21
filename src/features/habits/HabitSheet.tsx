@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useToday } from '../../app/useToday'
 import type { HabitRecord } from '../../data/records'
+import type { HabitPatch } from '../../data/habits'
 import { canDeleteHabit } from '../../domain/habits'
 import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -37,17 +38,47 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
   const [target, setTarget] = useState(habit?.targetText ?? '')
   const [error, setError] = useState<string | undefined>()
   const [confirming, setConfirming] = useState(false)
+  const [saving, setSaving] = useState(false)
+  // `saving` só muda no próximo desenho; a trava abaixo vale já no mesmo toque.
+  const busy = useRef(false)
+  // Se a folha foi fechada enquanto gravava, o resultado tardio não mexe em nada.
+  const mounted = useRef(true)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
-  function submit() {
+  async function submit() {
+    if (busy.current) return
     const trimmed = name.trim()
     if (trimmed === '') {
       setError('Dê um nome ao hábito.')
       return
     }
     const targetText = target.trim() === '' ? null : target.trim()
-    if (habit) update({ ...habit, name: trimmed, icon, targetText })
-    else void create([{ name: trimmed, icon, targetText }])
-    onClose()
+    let write: Promise<boolean>
+    if (habit) {
+      const patch: HabitPatch = {}
+      if (trimmed !== habit.name) patch.name = trimmed
+      if (icon !== habit.icon) patch.icon = icon
+      if (targetText !== habit.targetText) patch.targetText = targetText
+      if (Object.keys(patch).length === 0) {
+        onClose()
+        return
+      }
+      write = update(habit.id, patch)
+    } else {
+      write = create([{ name: trimmed, icon, targetText }])
+    }
+    busy.current = true
+    setSaving(true)
+    const saved = await write
+    busy.current = false
+    if (!mounted.current) return
+    setSaving(false)
+    if (saved) onClose() // se falhou, o texto fica e o aviso já apareceu
   }
 
   return (
@@ -57,7 +88,7 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
-          submit()
+          void submit()
         }}
       >
         <TextField
@@ -77,7 +108,7 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
           <IconPicker value={icon} onChange={setIcon} />
         </div>
         <TextField label="Meta (opcional)" value={target} placeholder="Ex.: 15 minutos" autoComplete="off" onChange={setTarget} />
-        <Button type="submit" size="lg" fullWidth>{habit ? 'Salvar' : 'Criar hábito'}</Button>
+        <Button type="submit" size="lg" fullWidth disabled={saving}>{habit ? 'Salvar' : 'Criar hábito'}</Button>
       </form>
       {habit ? (
         <>

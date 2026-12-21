@@ -27,6 +27,37 @@ export async function saveHabits(db: SupabaseClient, habits: HabitRecord[]): Pro
   if (error) throw error
 }
 
+/** Os campos que dá para mudar de um hábito que já existe. A posição só muda por `reorderHabits`. */
+export type HabitPatch = Partial<Pick<HabitRecord, 'name' | 'icon' | 'targetText' | 'periods'>>
+
+/**
+ * Muda só os campos enviados, numa linha que já existe: um hábito apagado em outro aparelho
+ * não volta, e o resto da linha (que pode ter mudado lá) não é regravado.
+ */
+export async function updateHabit(db: SupabaseClient, id: string, patch: HabitPatch): Promise<void> {
+  const columns: Partial<Pick<HabitRow, 'name' | 'icon' | 'target_text' | 'periods'>> = {}
+  if (patch.name !== undefined) columns.name = patch.name
+  if (patch.icon !== undefined) columns.icon = patch.icon
+  if (patch.targetText !== undefined) columns.target_text = patch.targetText
+  if (patch.periods !== undefined) columns.periods = patch.periods.map((p) => ({ start: p.start, end: p.end }))
+  if (Object.keys(columns).length === 0) return
+  const { error } = await db.from('habits').update(columns).eq('id', id)
+  if (error) throw error
+}
+
+/**
+ * Grava a ordem nova: relê o banco, muda só `position` dos hábitos que ainda existem (os que a lista
+ * não traz vão depois, na ordem de agora; ids que já não existem são ignorados) e faz um upsert só.
+ */
+export async function reorderHabits(db: SupabaseClient, ids: string[]): Promise<void> {
+  const current = await listHabits(db)
+  const listed = new Set(ids)
+  const byId = new Map(current.map((habit) => [habit.id, habit]))
+  const ordered = [...ids.flatMap((id) => byId.get(id) ?? []), ...current.filter((habit) => !listed.has(habit.id))]
+  const changed = ordered.flatMap((habit, i) => (habit.position === i + 1 ? [] : [{ ...habit, position: i + 1 }]))
+  await saveHabits(db, changed)
+}
+
 export async function deleteHabit(db: SupabaseClient, id: string): Promise<void> {
   const { error } = await db.from('habits').delete().eq('id', id)
   if (error) throw error

@@ -10,7 +10,7 @@ import {
 } from '@dnd-kit/core'
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { HabitRecord } from '../../data/records'
 import { Button } from '../../ui/Button'
 import { Icon, type IconName } from '../../ui/Icon'
@@ -41,6 +41,10 @@ export function HabitOrder({ habits, onDone }: HabitOrderProps) {
   const { reorder } = useHabitActions()
   const initial = habits.map((habit) => habit.id)
   const [ids, setIds] = useState(initial)
+  const [message, setMessage] = useState('')
+  const listRef = useRef<HTMLUListElement>(null)
+  // O botão que a pessoa usou: depois de mover, o foco volta para ele (ou para o oposto, se agora está desativado).
+  const refocus = useRef<{ id: string; step: -1 | 1 } | null>(null)
   const byId = new Map(habits.map((habit) => [habit.id, habit]))
   const listed = ids.flatMap((id) => byId.get(id) ?? [])
 
@@ -53,6 +57,24 @@ export function HabitOrder({ habits, onDone }: HabitOrderProps) {
     if (to < 0 || to >= ids.length) return
     setIds(arrayMove(ids, from, to))
   }
+
+  function moveByButton(id: string, step: -1 | 1) {
+    const from = ids.indexOf(id)
+    const to = from + step
+    if (to < 0 || to >= ids.length) return
+    refocus.current = { id, step }
+    setMessage(`${byId.get(id)?.name ?? ''}: posição ${to + 1} de ${ids.length}`)
+    move(from, to)
+  }
+
+  useLayoutEffect(() => {
+    const target = refocus.current
+    if (!target) return
+    refocus.current = null
+    const button = (step: -1 | 1) => listRef.current?.querySelector<HTMLButtonElement>(`[data-habit="${target.id}"][data-step="${step}"]`)
+    const same = button(target.step)
+    ;(same && !same.disabled ? same : button(target.step === -1 ? 1 : -1))?.focus()
+  }, [ids])
 
   function handleDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return
@@ -83,13 +105,14 @@ export function HabitOrder({ habits, onDone }: HabitOrderProps) {
         }}
       >
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-          <ul className="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">
+          <ul ref={listRef} className="m-0 mt-1.5 flex list-none flex-col gap-2 p-0">
             {listed.map((habit, i) => (
-              <OrderRow key={habit.id} habit={habit} first={i === 0} last={i === listed.length - 1} onMove={(step) => move(i, i + step)} />
+              <OrderRow key={habit.id} habit={habit} first={i === 0} last={i === listed.length - 1} onMove={(step) => moveByButton(habit.id, step)} />
             ))}
           </ul>
         </SortableContext>
       </DndContext>
+      <p role="status" aria-live="polite" className="sr-only">{message}</p>
     </>
   )
 }
@@ -115,10 +138,10 @@ function OrderRow({ habit, first, last, onMove }: OrderRowProps) {
         handleProps={{ ...attributes, ...listeners, 'aria-label': `Arrastar ${habit.name}` }}
         trailing={
           <>
-            <button type="button" className={MOVE_BUTTON} aria-label={`Subir ${habit.name}`} disabled={first} onClick={() => onMove(-1)}>
+            <button type="button" className={MOVE_BUTTON} data-habit={habit.id} data-step={-1} aria-label={`Subir ${habit.name}`} disabled={first} onClick={() => onMove(-1)}>
               <span className="grid rotate-180"><Icon name="baixo" size={20} /></span>
             </button>
-            <button type="button" className={MOVE_BUTTON} aria-label={`Descer ${habit.name}`} disabled={last} onClick={() => onMove(1)}>
+            <button type="button" className={MOVE_BUTTON} data-habit={habit.id} data-step={1} aria-label={`Descer ${habit.name}`} disabled={last} onClick={() => onMove(1)}>
               <Icon name="baixo" size={20} />
             </button>
           </>

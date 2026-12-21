@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useOptimistic } from '../../app/useOptimistic'
 import { useToday } from '../../app/useToday'
-import { deleteHabit, saveHabits } from '../../data/habits'
+import { deleteHabit, reorderHabits, saveHabits, updateHabit, type HabitPatch } from '../../data/habits'
 import { habitsQuery } from '../../data/queries'
 import type { HabitRecord } from '../../data/records'
 import { supabase } from '../../data/supabase'
@@ -34,23 +34,30 @@ function inOrder(habits: HabitRecord[]): HabitRecord[] {
 }
 
 export interface HabitActions {
-  /** Cria no fim da ordem, começando hoje. Falha: o aviso aparece e o hábito some de novo. */
-  create(items: HabitSuggestion[]): Promise<void>
-  update(habit: HabitRecord): void
+  /** Cria no fim da ordem, começando hoje. `false`: não gravou (o aviso já apareceu e o hábito some de novo). */
+  create(items: HabitSuggestion[]): Promise<boolean>
+  /** Muda só os campos de `patch`. `false`: não gravou. */
+  update(id: string, patch: HabitPatch): Promise<boolean>
   archive(habit: HabitRecord): void
   unarchive(habit: HabitRecord): void
   /** Só no dia da criação; quem decide isso é `canDeleteHabit`. */
   remove(habit: HabitRecord): void
-  /** Os ativos, na ordem nova, e depois os arquivados: posições 1, 2, 3... sem repetir. */
+  /** Os ativos na ordem nova; os outros ficam depois, como estão. Grava só as posições. */
   reorder(activeIds: string[]): void
+}
+
+interface Patch {
+  id: string
+  patch: HabitPatch
 }
 
 export function useHabitActions(): HabitActions {
   const today = useToday()
   const habits = useQuery(habitsQuery(supabase)).data ?? []
 
-  // Criar, editar, arquivar, desarquivar e reordenar são o mesmo upsert, por id.
-  const save = useOptimistic<HabitRecord[]>({
+  // Cada gravação leva só o que ela mesma muda: assim, uma que falha e é desfeita não carrega
+  // nada de outra (o nome que falhou, posições antigas) e nenhuma regrava a linha inteira.
+  const add = useOptimistic<HabitRecord[]>({
     scope: SCOPE,
     mutate: (records) => saveHabits(supabase, records),
     apply: (queryClient, records) =>
@@ -58,6 +65,30 @@ export function useHabitActions(): HabitActions {
         if (!list) return list
         const ids = new Set(records.map((record) => record.id))
         return inOrder([...list.filter((habit) => !ids.has(habit.id)), ...records])
+      }),
+    keys: KEYS,
+  })
+
+  const change = useOptimistic<Patch>({
+    scope: SCOPE,
+    mutate: ({ id, patch }) => updateHabit(supabase, id, patch),
+    apply: (queryClient, { id, patch }) =>
+      queryClient.setQueryData<HabitRecord[]>(['habits'], (list) =>
+        list?.map((habit) => (habit.id === id ? { ...habit, ...patch } : habit)),
+      ),
+    keys: KEYS,
+  })
+
+  const order = useOptimistic<string[]>({
+    scope: SCOPE,
+    mutate: (ids) => reorderHabits(supabase, ids),
+    apply: (queryClient, ids) =>
+      queryClient.setQueryData<HabitRecord[]>(['habits'], (list) => {
+        if (!list) return list
+        const listed = new Set(ids)
+        const first = ids.flatMap((id) => list.find((habit) => habit.id === id) ?? [])
+        const rest = list.filter((habit) => !listed.has(habit.id))
+        return [...first, ...rest].map((habit, i) => (habit.position === i + 1 ? habit : { ...habit, position: i + 1 }))
       }),
     keys: KEYS,
   })
@@ -70,8 +101,18 @@ export function useHabitActions(): HabitActions {
     keys: KEYS,
   })
 
+  /** O aviso de erro e o desfazer já foram feitos por useOptimistic; aqui só se diz se gravou. */
+  async function settled(write: Promise<void>): Promise<boolean> {
+    try {
+      await write
+      return true
+    } catch {
+      return false
+    }
+  }
+
   return {
-    async create(items) {
+    create(items) {
       const last = habits.reduce((max, habit) => Math.max(max, habit.position), 0)
       const records: HabitRecord[] = items.map((item, i) => ({
         id: newId(),
@@ -82,21 +123,12 @@ export function useHabitActions(): HabitActions {
         position: last + i + 1,
         periods: [{ start: today, end: null }],
       }))
-      try {
-        await save.runAsync(records)
-      } catch {
-        // o aviso e o desfazer já foram feitos por useOptimistic
-      }
+      return settled(add.runAsync(records))
     },
-    update: (habit) => save.run([habit]),
-    archive: (habit) => save.run([archiveHabit(habit, today) as HabitRecord]),
-    unarchive: (habit) => save.run([unarchiveHabit(habit, today) as HabitRecord]),
+    update: (id, patch) => settled(change.runAsync({ id, patch })),
+    archive: (habit) => change.run({ id: habit.id, patch: { periods: archiveHabit(habit, today).periods } }),
+    unarchive: (habit) => change.run({ id: habit.id, patch: { periods: unarchiveHabit(habit, today).periods } }),
     remove: (habit) => erase.run(habit.id),
-    reorder(activeIds) {
-      const listed = new Set(activeIds)
-      const active = activeIds.flatMap((id) => habits.find((habit) => habit.id === id) ?? [])
-      const rest = habits.filter((habit) => !listed.has(habit.id))
-      save.run([...active, ...rest].map((habit, i) => ({ ...habit, position: i + 1 })))
-    },
+    reorder: (activeIds) => order.run(activeIds),
   }
 }
