@@ -46,6 +46,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
   vi.useRealTimers()
 })
 
@@ -208,4 +209,55 @@ it('as seções seguem a ordem: hábitos, rotina, tarefas, metas; sem blocos, a 
   abrir(cinco, feitos(INICIO, ONTEM, TODOS), 'u1', [lista])
   expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Hábitos', 'Rotina', 'Tarefas', 'Metas da semana'])
   expect(screen.getByText('Sem blocos hoje. Monte sua rotina na Agenda.')).toBeInTheDocument()
+})
+
+/** jsdom não tem matchMedia; sem ele a tela é a de celular. */
+function telaLarga(largura: number) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: Number(/min-width: (\d+)px/.exec(query)?.[1] ?? Infinity) <= largura,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+const colunaDe = (el: HTMLElement) => el.closest('.today-col')
+
+it('no computador, Hoje fica em duas colunas: fogo e metas de um lado; hábitos, rotina e tarefas do outro', () => {
+  telaLarga(1280)
+  const lista: Task = { id: 't', title: 'Lista 4', due: HOJE, createdAt: '2026-12-01T10:00:00.000Z', completedOn: null }
+  abrir(cinco, feitos(INICIO, ONTEM, TODOS), 'u1', [lista])
+  const titulo = (name: string) => screen.getByRole('heading', { name })
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Metas da semana', 'Hábitos', 'Rotina', 'Tarefas'])
+
+  const esquerda = colunaDe(fogo())
+  expect(esquerda).not.toBeNull()
+  expect(colunaDe(screen.getByRole('heading', { level: 1, name: 'Hoje' }))).toBe(esquerda)
+  expect(colunaDe(titulo('Metas da semana'))).toBe(esquerda)
+  const direita = colunaDe(titulo('Hábitos'))
+  expect(direita).not.toBeNull()
+  expect(direita).not.toBe(esquerda)
+  expect(colunaDe(titulo('Rotina'))).toBe(direita)
+  expect(colunaDe(titulo('Tarefas'))).toBe(direita)
+  // Ajustes fica no menu lateral, como na tela aprovada.
+  expect(screen.queryByRole('button', { name: 'Ajustes' })).toBeNull()
+})
+
+it('na tela bem larga, como a aprovada, são três colunas: hábitos ficam sozinhos no meio', () => {
+  telaLarga(1440)
+  const lista: Task = { id: 't', title: 'Lista 4', due: HOJE, createdAt: '2026-12-01T10:00:00.000Z', completedOn: null }
+  abrir(cinco, feitos(INICIO, ONTEM, TODOS), 'u1', [lista])
+  const titulo = (name: string) => screen.getByRole('heading', { name })
+  const colunas = new Set([fogo(), titulo('Hábitos'), titulo('Rotina')].map(colunaDe))
+  expect(colunas.size).toBe(3)
+  expect(colunaDe(titulo('Metas da semana'))).toBe(colunaDe(fogo()))
+  expect(colunaDe(titulo('Tarefas'))).toBe(colunaDe(titulo('Rotina')))
+})
+
+it('no computador, enquanto carrega, o título de Hoje já aparece', async () => {
+  telaLarga(1280)
+  vi.mocked(listDone).mockReturnValue(new Promise(() => {}))
+  const seed = seedHabitos(cinco, new Map(), HOJE).filter(([key]) => key[0] !== 'done')
+  seed[0] = [['profile'], { id: 'u1', name: null, theme: 'system' }]
+  renderApp(<TodayScreen />, { seed })
+  expect(screen.getByRole('heading', { level: 1, name: 'Hoje' })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Hábitos' })).toBeNull()
 })

@@ -1,6 +1,6 @@
 # Habit Tracker App
 
-> Nome provisório · **Planos 1 (fundação e regras), 2 (banco e login) e 3 (design system) concluídos.** As telas chegam no próximo plano.
+> Nome provisório · **Planos 1 (fundação e regras), 2 (banco e login), 3 (design system) e 4 (telas) concluídos.** Falta o plano 5: instalar no celular, funcionar sem internet e publicar na internet.
 
 Um web app instalável (PWA) que junta, num só lugar, os **hábitos diários**, a **rotina da semana**, as **tarefas** e as **metas** de ano, mês e semana. Feito para substituir o caderno de papel e a agenda separada por algo simples de abrir todo dia no celular.
 
@@ -108,12 +108,12 @@ Ficam para depois, se o uso real pedir:
 |---|---|---|
 | Interface | React + TypeScript + Vite | O app roda inteiro no aparelho, então abre e responde rápido; o TypeScript pega erros antes de chegarem à tela |
 | Visual | Tailwind CSS v4 + componentes próprios (design system Lume) | Identidade própria, com cores e medidas definidas num lugar só |
-| Animações | Motion | Animações curtas e fluidas: marcar, acender o foguinho, marcos |
+| Animações | CSS do design system Lume | Animações curtas: marcar, acender o foguinho, marcos e folhas. Com "reduzir movimento" ligado no aparelho, viram um esmaecimento curto |
 | Login e banco | Supabase (Auth + Postgres) | Login pronto, banco de verdade e regras para cada usuário ver só os próprios dados |
 | Dados no app | TanStack Query (com persistência) | A marcação aparece na hora, inclusive sem internet, e sincroniza depois |
 | Instalação | vite-plugin-pwa | Ícone na tela inicial e funcionamento offline |
 | Hospedagem | Vercel | Nova versão no ar a cada push; grátis enquanto o uso for pessoal, e plano pago quando o app for vendido |
-| Testes | Vitest + Playwright | Testes das regras do foguinho e dos fluxos principais |
+| Testes | Vitest + Testing Library + Playwright | Testes das regras, de cada tela e dos fluxos principais num navegador de verdade |
 | Lojas (futuro) | Capacitor | Empacota este mesmo app para Android e iPhone |
 
 ## Como rodar
@@ -124,14 +124,19 @@ Ficam para depois, se o uso real pedir:
 
 ```bash
 npm install               # baixa as dependências (só na primeira vez)
-npm run dev               # abre o app em http://localhost:5173
-npm test                  # roda os testes das regras (não precisa de internet)
+npm run dev -- --host     # abre o app em http://localhost:5173 e também no celular, na mesma rede Wi-Fi
+npm test                  # roda os testes das regras e das telas (não precisa de internet)
 npm run test:integration  # testa o banco de verdade, com usuários de teste criados e apagados na hora
+npm run test:e2e          # abre o app num navegador de verdade e usa como uma pessoa usaria
 npm run db:push           # aplica no Supabase as migrações novas de supabase/migrations/
 npm run build             # confere os tipos e gera a versão de produção
 ```
 
-Por enquanto o app mostra só a tela de login e, depois de entrar, "Entrou como …". As telas de verdade e a instalação no celular chegam nos próximos planos (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
+**Abrir no celular:** com o `-- --host`, o terminal mostra também um endereço "Network" (algo como `http://192.168.0.10:5173`). Abra esse endereço no navegador do celular, ligado no mesmo Wi-Fi do computador.
+
+**Testes de ponta a ponta (`npm run test:e2e`):** usam o Playwright. Na primeira vez, rode `npx playwright install chromium` para baixar o navegador dos testes. Se o `npm run dev` já estiver rodando, eles usam esse mesmo servidor; senão, ligam um sozinhos. Cada teste cria um usuário `teste-…@example.com` no banco e o apaga no fim, mesmo quando o teste falha.
+
+O app já tem todas as telas: Hoje, Tarefas, Hábitos (com a grade do mês), Agenda, Metas, Ajustes e o primeiro uso, nos temas claro e escuro, no celular e no computador (a partir de 1024 px de largura, com menu lateral e Hoje em colunas). Instalar no celular e usar sem internet chegam no plano 5 (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
 
 **Configurações feitas no painel do Supabase** (não ficam no código; refazer se criar um projeto novo):
 

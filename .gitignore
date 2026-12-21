@@ -9,6 +9,10 @@
 # Espaços de trabalho separados (worktrees)
 .claude/worktrees/
 
+# Resultados dos testes de ponta a ponta (Playwright)
+test-results
+playwright-report
+
 # Template do Vite
 # Logs
 logs

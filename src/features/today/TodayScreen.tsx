@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { useMediaQuery } from '../../app/useMediaQuery'
 import { useToday } from '../../app/useToday'
 import { profileQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
@@ -29,29 +30,71 @@ export function TodayScreen() {
   const navigate = useNavigate()
   const today = useToday()
   const { queries } = useHabits()
-  return (
+  const wide = useMediaQuery('(min-width: 1024px)')
+  const widest = useMediaQuery('(min-width: 1440px)')
+  // relative: fica acima da luz de fundo, que é absoluta. No computador, Ajustes fica no menu lateral.
+  const header = (
+    <ScreenHeader
+      className="relative z-1"
+      eyebrow={dayTitle(today)}
+      title="Hoje"
+      action={wide ? undefined : { icon: 'ajustes', label: 'Ajustes', onClick: () => void navigate('/ajustes') }}
+    />
+  )
+  const goals = <WeekGoalsSummary weekStart={weekStart(today)} />
+  const routineAndTasks = (
     <>
-      {/* relative: fica acima da luz de fundo, que é absoluta */}
-      <ScreenHeader
-        className="relative z-1"
-        eyebrow={dayTitle(today)}
-        title="Hoje"
-        action={{ icon: 'ajustes', label: 'Ajustes', onClick: () => void navigate('/ajustes') }}
-      />
-      <QueryBoundary queries={queries} skeleton={<Skeleton variant="hoje" />}>
-        <TodayContent />
-        <TodayRoutine />
-        <UrgentTasks />
-        <WeekGoalsSummary weekStart={weekStart(today)} />
-      </QueryBoundary>
+      <TodayRoutine />
+      <UrgentTasks />
     </>
+  )
+
+  if (!wide) {
+    return (
+      <>
+        {header}
+        <QueryBoundary queries={queries} skeleton={<Skeleton variant="hoje" />}>
+          <TodayFire />
+          <TodayHabits />
+          {routineAndTasks}
+          {goals}
+        </QueryBoundary>
+      </>
+    )
+  }
+
+  // Tela Desktop: o fogo e as metas à esquerda; hábitos, rotina e tarefas ao lado (em três colunas, se couber).
+  const ready = queries.every((q) => !(q.isError && q.data === undefined) && !(q.isPending && q.isEnabled))
+  return (
+    <div className="today-cols">
+      <div className="today-col">
+        {header}
+        <QueryBoundary queries={queries} skeleton={<Skeleton variant="hoje" />}>
+          <TodayFire />
+          {goals}
+        </QueryBoundary>
+      </div>
+      {ready ? (
+        widest ? (
+          <>
+            <div className="today-col"><TodayHabits /></div>
+            <div className="today-col">{routineAndTasks}</div>
+          </>
+        ) : (
+          <div className="today-col">
+            <TodayHabits />
+            {routineAndTasks}
+          </div>
+        )
+      ) : null}
+    </div>
   )
 }
 
-function TodayContent() {
+/** O fogo do dia e o atalho para ontem. Sem hábitos, o convite para criar o primeiro. */
+function TodayFire() {
   const navigate = useNavigate()
   const { habits, active, done, streak, today } = useHabits()
-  const toggle = useToggleHabit()
   const [openDay, setOpenDay] = useState<CalendarDate | null>(null)
   const milestone = useMilestone(streak.milestoneToday, today)
 
@@ -86,27 +129,38 @@ function TodayContent() {
           freezeAvailable={streak.freezeAvailable}
         />
         {unmarked > 0 ? <MarkYesterday count={unmarked} onClick={() => setOpenDay(yesterday)} /> : null}
-        <SectionTitle title="Hábitos" detail={streak.countedToday > 0 ? `${streak.doneToday} de ${streak.countedToday}` : undefined} />
-        {active.map((habit) => {
-          const marked = isDone(done, habit.id, today)
-          const month = monthTally(habit, done, today)
-          return (
-            <HabitRow
-              key={habit.id}
-              name={habit.name}
-              icon={habit.icon as IconName}
-              meta={habit.targetText ?? undefined}
-              month={month.counted > 0 ? month : undefined}
-              state={marked ? 'feito' : 'pendente'}
-              onToggle={() => toggle(habit, today, !marked)}
-            />
-          )
-        })}
       </div>
       <DaySheet date={openDay} onDateChange={setOpenDay} onClose={() => setOpenDay(null)} />
       {/* Corrigir ontem pode completar um marco: ele espera a folha fechar. */}
       {milestone.days !== null && openDay === null ? <MilestoneMoment open days={milestone.days} onDone={milestone.dismiss} /> : null}
     </>
+  )
+}
+
+/** Os hábitos de hoje, para marcar. */
+function TodayHabits() {
+  const { active, done, streak, today } = useHabits()
+  const toggle = useToggleHabit()
+  if (active.length === 0) return null
+  return (
+    <div className="relative flex flex-col gap-3">
+      <SectionTitle title="Hábitos" detail={streak.countedToday > 0 ? `${streak.doneToday} de ${streak.countedToday}` : undefined} />
+      {active.map((habit) => {
+        const marked = isDone(done, habit.id, today)
+        const month = monthTally(habit, done, today)
+        return (
+          <HabitRow
+            key={habit.id}
+            name={habit.name}
+            icon={habit.icon as IconName}
+            meta={habit.targetText ?? undefined}
+            month={month.counted > 0 ? month : undefined}
+            state={marked ? 'feito' : 'pendente'}
+            onToggle={() => toggle(habit, today, !marked)}
+          />
+        )
+      })}
+    </div>
   )
 }
 

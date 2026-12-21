@@ -9,7 +9,7 @@ O MVP foi dividido em 5 planos. Cada um entrega algo que funciona e pode ser tes
 | 1 | **Fundação e regras** | Projeto criado e todas as regras do app (datas, hábitos, foguinho, grade do mês, agenda, metas, tarefas) em funções testadas, sem tela e sem banco | nada | ✅ construído e testado: `2026-12-20-plano-1-fundacao-e-regras.md` |
 | 2 | **Banco e login** | Projeto no Supabase com as tabelas do modelo de dados (spec, seção 8), políticas RLS, login por código no e-mail e Google, SMTP próprio, backup semanal e a camada de dados com TanStack Query. Inclui: tipo de bloco em uso não pode ser apagado | 1 | ✅ construído e testado: `2026-12-20-plano-2-banco-e-login.md` |
 | 3 | **Design system** | Cores, tipografia, componentes, animações e tom, a partir das referências do criador e da vibe "lock-in" (spec, seção 7). Sai de uma conversa própria, não de código | nada | ✅ aprovado em 2026-12-21: pasta `lume-entrega/` e spec, seção 7 |
-| 4 | **Telas** | Hoje, Tarefas, Hábitos (com a grade), Agenda, Metas, navegação, Ajustes e primeiro uso | 1, 2 e 3 | escrito, à espera da leitura do criador: `2026-12-21-plano-4-telas.md`. Inclui mutações otimistas (a marcação aparece na hora, antes de o banco responder) |
+| 4 | **Telas** | Hoje, Tarefas, Hábitos (com a grade), Agenda, Metas, navegação, Ajustes e primeiro uso | 1, 2 e 3 | ✅ construído e testado em 2026-12-21: `2026-12-21-plano-4-telas.md`. Inclui mutações otimistas (a marcação aparece na hora, antes de o banco responder), temas claro e escuro, versão de computador e testes de ponta a ponta (`npm run test:e2e`) |
 | 5 | **Instalação, offline e amigos** | PWA instalável, fila offline, publicação na Vercel, testes no iPhone e a lista do que fazer antes de convidar amigos | 4 | a escrever. Inclui: Site URL e Redirect URL da Vercel no Supabase, e testar o login do Google dentro do app instalado no iPhone |
 
 Os planos 1, 2 e 3 são independentes: dá para começar a construção enquanto o criador junta as referências visuais. O design system só precisa estar pronto antes do plano 4 (telas).
@@ -47,3 +47,31 @@ Os planos 1, 2 e 3 são independentes: dá para começar a construção enquanto
 - Plano 4: a tela de login atual é provisória; refazer com o design system.
 - Próxima migração (quando algum plano precisar de uma, sempre com autorização do criador): `start_time`/`end_time` obrigatórios nos blocos, índices em `user_id`, permissão de editar só as colunas certas do perfil e checagem de camada na ligação meta–tipo de bloco.
 - Backup: trocar `actions/upload-artifact@v4` por uma versão que rode no Node 24 (o GitHub avisa que a v4 usa o Node 20, descontinuado). Ensaiar uma restauração num projeto de teste antes de confiar no app para o dia a dia.
+
+## Requisitos herdados do plano 4 (para o plano 5)
+
+O plano 4 terminou com as telas prontas e testadas, mas sem prometer nada sem internet. O que ficou para o plano 5:
+
+**Sem internet e instalação**
+
+- **Fila offline:** guardar no aparelho o que a pessoa marca sem sinal e mandar quando ele voltar, na mesma ordem (Agenda: a cópia da semana antes do primeiro bloco). Anotar tarefa já fecha a folha na hora pensando nisso.
+- **Sair da conta com coisas na fila:** avisar que há gravações pausadas antes de sair, e apagar a fila e o cache do aparelho ao sair (spec, 6.11).
+- **Telas `Offline` e `OfflineExige`:** um aviso claro quando algo precisa de internet. Hoje, sem sinal, a entrada fica no esqueleto de carregamento e as gravações só mostram "Não deu para salvar".
+- **Instalar o app (PWA):** manifest, ícones e telas de abertura (já estão em `lume-entrega/public`) e as telas `InstalarIphone` e `InstalarAndroid`. Testar a abertura nos dois temas num iPhone.
+
+**Publicação e contas**
+
+- **Publicar na Vercel** e cadastrar a Site URL e a Redirect URL dela no Supabase.
+- **Login do Google no iPhone:** testar entrar pelo Google dentro do app instalado no iPhone.
+- **Domínio de e-mail próprio** para os códigos de entrada, em vez do remetente atual.
+- **Ensaiar a restauração do backup** num projeto de teste antes de confiar no app para o dia a dia.
+
+**Banco**
+
+- **Regra no banco contra duplicadas:** se dois aparelhos trouxerem as metas pendentes no mesmo instante, a mesma meta pode ser copiada duas vezes. Uma regra no banco (migração, com autorização do criador) impede isso. O mesmo vale para dois aparelhos criando os primeiros hábitos juntos.
+
+**Pequenos ajustes anotados nas revisões**
+
+- Se a leitura da sessão guardada falhar (rede ruim), hoje a tela fica vazia e depois cai no login; mostrar um aviso.
+- Avisar com clareza quando não há internet, em vez de só "Não deu para salvar" (vale para hábitos e para todas as gravações).
+- A entrada do app sem internet fica parada no esqueleto de carregamento.
