@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { listDone, setHabitDone } from '../../data/habits'
@@ -106,4 +106,53 @@ it('na aba Hábitos, o seletor troca entre a lista e a grade do mês', async () 
   expect(screen.getByRole('heading', { name: 'Dezembro' })).toBeInTheDocument()
   await userEvent.click(screen.getByRole('radio', { name: 'Lista' }))
   expect(screen.getByText('5 ativos')).toBeInTheDocument()
+})
+
+it('hoje sem nenhum hábito na conta não diz nada sobre o fogo', () => {
+  // Criado hoje e sem marcar, o hábito não conta (6.2, regra 6): o dia é neutro.
+  abrir([habito('ler', 'Ler', HOJE)], new Map())
+  expect(screen.getByRole('button', { name: 'Sexta, 18 de dezembro' })).toBeEnabled()
+})
+
+it('hoje com hábito na conta e ainda sem acender diz "fogo ainda não aceso"', () => {
+  abrir(cinco, feitos('2026-11-01', '2026-12-17', nomes))
+  expect(screen.getByRole('button', { name: 'Sexta, 18 de dezembro, 0 de 5 feitos, fogo ainda não aceso' })).toBeEnabled()
+})
+
+it('fevereiro de 2028, bissexto, tem 29 colunas', () => {
+  vi.setSystemTime(new Date(2028, 1, 10, 12))
+  renderApp(<MonthView />, { seed: seedHabitos([habito('ler', 'Ler', '2028-01-05')], feitos('2028-01-05', '2028-02-10', ['ler']), '2028-02-10') })
+  expect(screen.getByRole('heading', { name: 'Fevereiro' })).toBeInTheDocument()
+  expect(screen.getAllByRole('button', { name: /de fevereiro,/ })).toHaveLength(29)
+  expect(screen.getByRole('button', { name: /^Terça, 29 de fevereiro/ })).toBeDisabled()
+})
+
+function viraOMes() {
+  vi.setSystemTime(new Date(2027, 0, 1, 0, 0, 5))
+  act(() => { document.dispatchEvent(new Event('visibilitychange')) })
+}
+
+it('na virada do mês, quem olhava o mês atual passa a olhar o novo mês atual', () => {
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 59))
+  renderApp(<MonthView />, { seed: seedHabitos(cinco, feitos('2026-11-01', '2026-12-31', nomes), '2026-12-31') })
+  expect(screen.getByRole('heading', { name: 'Dezembro' })).toBeInTheDocument()
+  viraOMes()
+  expect(screen.getByRole('heading', { name: 'Janeiro' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeDisabled()
+  expect(screen.getByRole('button', { name: 'Mês anterior' })).toBeEnabled()
+})
+
+it('na virada do mês, quem olhava novembro continua em novembro', async () => {
+  vi.setSystemTime(new Date(2026, 11, 31, 23, 59))
+  renderApp(<MonthView />, { seed: seedHabitos(cinco, feitos('2026-11-01', '2026-12-31', nomes), '2026-12-31') })
+  await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }))
+  viraOMes()
+  expect(screen.getByRole('heading', { name: 'Novembro de 2026' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Próximo mês' })).toBeEnabled()
+})
+
+it('o botão de hoje leva aria-current="date" e os outros não', () => {
+  abrir()
+  expect(screen.getByRole('button', { name: /^Sexta, 18 de dezembro/ })).toHaveAttribute('aria-current', 'date')
+  expect(screen.getByRole('button', { name: /^Quinta, 17 de dezembro/ })).not.toHaveAttribute('aria-current')
 })

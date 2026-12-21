@@ -84,13 +84,15 @@ export function HabitGrid({ month, days, habits, emptyText, onDayClick, onPrev, 
             )
           })}
           {/* A camada de toque: uma coluna inteira por dia, por cima das linhas. */}
-          <div className="absolute inset-0 grid gap-[3px]" style={columns}>
+          {/* Sem espaço entre os botões, e 1,5 px a mais de cada lado: cada um cobre meia folga de cada lado da coluna, sem zona morta nem sobreposição. */}
+          <div className="absolute inset-y-0 -inset-x-[1.5px] grid" style={columns}>
             {days.map((day, i) => (
               <button
                 key={i}
                 type="button"
                 aria-label={day.label}
                 disabled={day.disabled}
+                aria-current={day.today ? 'date' : undefined}
                 onClick={() => onDayClick?.(i)}
                 className="m-0 cursor-pointer appearance-none rounded-sm border-0 bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-focus-ring disabled:cursor-default"
               />
