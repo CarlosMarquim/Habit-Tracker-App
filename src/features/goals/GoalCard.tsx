@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { Goal } from '../../domain/goals'
 import { Card } from '../../ui/Card'
 import { Icon } from '../../ui/Icon'
@@ -19,10 +20,12 @@ export interface GoalCardProps {
 /** Uma meta na aba Metas. Tocar no título abre a edição. */
 export function GoalCard({ goal, view, onToggle, onOpen, onAdjust }: GoalCardProps) {
   const { progress } = view
+  const noTargetId = useId()
+  const noTarget = progress?.max === null
   const title = (
-    <button type="button" className={TITLE_BUTTON} aria-label={`Editar ${goal.title}`} onClick={onOpen}>
+    <button type="button" className={TITLE_BUTTON} aria-label={`Editar ${goal.title}`} aria-describedby={noTarget ? noTargetId : undefined} onClick={onOpen}>
       {goal.title}
-      {progress?.max === null ? <span className="block text-footnote text-label-2">Sem alvo</span> : null}
+      {noTarget ? <span id={noTargetId} className="block text-footnote text-label-2">Sem alvo</span> : null}
     </button>
   )
 

@@ -75,9 +75,13 @@ export type GoalPatch = Partial<Omit<Goal, 'id'>>
 
 /**
  * Grava só os campos que vieram, e as ligações só se vieram. Se a meta já foi apagada em outro aparelho,
- * falha com `GoalGoneError`, sem trazê-la de volta. São dois passos: se falhar no meio, refazer com o mesmo patch termina certo.
+ * falha com `GoalGoneError`, sem trazê-la de volta. São dois passos: se falhar no meio, refazer com o mesmo patch
+ * termina certo. Soltar as ligações vem antes: se a pessoa desistir, o tipo não fica "em uso" por uma meta
+ * que não o mostra.
  */
 export async function updateGoal(db: SupabaseClient, id: string, patch: GoalPatch): Promise<void> {
+  const links = patch.linkedTypeIds
+  if (links?.length === 0) await setLinks(db, id, links)
   const row = goalPatchToRow(patch)
   const goals = db.from('goals')
   const { data, error } = await (Object.keys(row).length > 0
@@ -85,7 +89,7 @@ export async function updateGoal(db: SupabaseClient, id: string, patch: GoalPatc
     : goals.select('id').eq('id', id))
   if (error) throw error
   if (data.length === 0) throw new GoalGoneError()
-  if (patch.linkedTypeIds !== undefined) await setLinks(db, id, patch.linkedTypeIds)
+  if (links !== undefined && links.length > 0) await setLinks(db, id, links)
 }
 
 export async function deleteGoal(db: SupabaseClient, id: string): Promise<void> {

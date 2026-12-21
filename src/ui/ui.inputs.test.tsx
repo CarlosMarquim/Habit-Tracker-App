@@ -73,7 +73,7 @@ describe('Stepper', () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
     function Exemplo() {
-      const [v, setV] = useState(2)
+      const [v, setV] = useState<number | null>(2)
       return <Stepper value={v} onChange={(n) => { onChange(n); setV(n) }} label="Meta" step={0.5} />
     }
     render(<Exemplo />)
@@ -184,7 +184,7 @@ describe('Stepper: texto digitado', () => {
   it('os botões limpam o texto digitado mesmo com o campo ainda em foco', async () => {
     const user = userEvent.setup()
     function Exemplo() {
-      const [v, setV] = useState(2)
+      const [v, setV] = useState<number | null>(2)
       return <Stepper value={v} onChange={setV} label="Meta" quickSteps={[5]} />
     }
     render(<Exemplo />)
@@ -199,10 +199,42 @@ describe('Stepper: texto digitado', () => {
     expect(campo).toHaveValue('8')
   })
 
+  it('vazio ou inválido avisa com null e continua na tela; os botões partem do zero', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    function Exemplo() {
+      const [v, setV] = useState<number | null>(86)
+      return <Stepper value={v} onChange={(n) => { onChange(n); setV(n) }} label="Meta" quickSteps={[5]} />
+    }
+    render(<Exemplo />)
+    const campo = screen.getByRole('textbox', { name: 'Meta' })
+    await user.type(campo, '{Backspace}{Backspace}')
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    await user.tab()
+    expect(campo).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: '+5' }))
+    expect(campo).toHaveValue('5')
+    await user.clear(campo)
+    await user.type(campo, '1,2,3')
+    expect(onChange).toHaveBeenLastCalledWith(null)
+    await user.tab()
+    expect(campo).toHaveValue('1,2,3')
+  })
+
+  it('se quem usa troca o valor, o texto digitado sai, mesmo com o campo em foco', async () => {
+    const user = userEvent.setup()
+    const { rerender } = render(<Stepper value={7} label="Meta" />)
+    const campo = screen.getByRole('textbox', { name: 'Meta' })
+    await user.type(campo, ',')
+    expect(campo).toHaveValue('7,')
+    rerender(<Stepper value={90} label="Meta" />)
+    expect(campo).toHaveValue('90')
+  })
+
   it('mostra o valor limitado ao máximo assim que digita', async () => {
     const user = userEvent.setup()
     function Exemplo() {
-      const [v, setV] = useState(3)
+      const [v, setV] = useState<number | null>(3)
       return <Stepper value={v} onChange={setV} label="Meta" max={3} />
     }
     render(<Exemplo />)

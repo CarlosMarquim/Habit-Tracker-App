@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Goal } from '../domain/goals'
-import { BlockTypeGoneError, saveBlockType } from './agenda'
+import { BlockTypeGoneError, deleteBlockType, saveBlockType } from './agenda'
 import { deleteGoal, GoalGoneError, listChildGoals, listGoals, saveGoal, updateGoal } from './goals'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
@@ -152,6 +152,17 @@ describe('metas (banco real)', () => {
     await expect(updateGoal(a.db, goal.id, { ...patch, linkedTypeIds: [crypto.randomUUID()] })).rejects.toBeInstanceOf(BlockTypeGoneError)
     await updateGoal(a.db, goal.id, { ...patch, linkedTypeIds: [t1] })
     expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([{ ...goal, ...patch, linkedTypeIds: [t1] }])
+  })
+
+  it('deixar de ser automática solta as ligações primeiro: se o resto falha, o tipo não fica em uso', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ autoMode: 'hours', linkedTypeIds: [t1] })
+    await saveGoal(a.db, goal)
+    // O banco recusa o período inválido depois de as ligações saírem.
+    await expect(updateGoal(a.db, goal.id, { kind: 'check', period: 'invalido', autoMode: null, linkedTypeIds: [] })).rejects.toBeTruthy()
+    const [loaded] = await listGoals(a.db, 'week', '2026-12-21')
+    expect(loaded).toMatchObject({ kind: 'number', linkedTypeIds: [] })
+    await deleteBlockType(a.db, t1)
   })
 
   it('trocar de automática para concluir, ou de camada, não deixa ligação para trás', async () => {

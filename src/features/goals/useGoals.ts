@@ -55,7 +55,7 @@ export function useGoalActions(): GoalActions {
     mutate: (vars) => ('create' in vars ? saveGoal(supabase, vars.create) : updateGoal(supabase, vars.id, vars.patch)),
     apply: applyGoalWrite,
     keys: KEYS,
-    explained: (error) => error instanceof GoalGoneError,
+    explained: (error) => error instanceof GoalGoneError || error instanceof BlockTypeGoneError,
   })
 
   const erase = useOptimistic<string>({
@@ -71,7 +71,7 @@ export function useGoalActions(): GoalActions {
     try {
       await write.runAsync(vars)
     } catch (error) {
-      if (error instanceof GoalGoneError) toast.show({ message: error.message, icon: 'fechar' })
+      if (error instanceof GoalGoneError || error instanceof BlockTypeGoneError) toast.show({ message: error.message, icon: 'fechar' })
       if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
       throw error
     }

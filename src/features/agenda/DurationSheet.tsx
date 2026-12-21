@@ -27,7 +27,13 @@ function OpenDurationSheet({ block, type, onSave, onUnmark, onClose }: DurationS
   const formId = useId()
   const planned = blockMinutes(block)
   const actual = block.actualMinutes ?? planned
-  const [minutes, setMinutes] = useState(actual)
+  /** `null`: o campo está vazio ou não é um número. */
+  const [minutes, setMinutes] = useState<number | null>(actual)
+  const [error, setError] = useState<string | undefined>()
+  function change(value: number | null) {
+    setMinutes(value)
+    setError(undefined)
+  }
   const shortcuts = [
     ...(planned > 30 ? [{ label: '−30 min', value: planned - 30 }] : []),
     { label: 'Como planejado', value: planned },
@@ -35,14 +41,15 @@ function OpenDurationSheet({ block, type, onSave, onUnmark, onClose }: DurationS
   ]
 
   return (
-    <Sheet title="Duração realizada" subtitle={block.detail ? `${type} · ${block.detail}` : type} open onClose={onClose} saveForm={formId} saveDisabled={minutes < 1}>
+    <Sheet title="Duração realizada" subtitle={block.detail ? `${type} · ${block.detail}` : type} open onClose={onClose} saveForm={formId} saveDisabled={minutes === 0}>
       <form
         id={formId}
         className="grid gap-3"
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
-          if (minutes < 1) return
+          if (minutes === null) return setError('Use só números.')
+          if (minutes === 0) return
           if (minutes !== actual) onSave(minutes)
           onClose()
         }}
@@ -54,11 +61,12 @@ function OpenDurationSheet({ block, type, onSave, onUnmark, onClose }: DurationS
           step={STEP}
           max={DAY}
           unit={`min · planejado ${formatMinutes(planned)}`}
-          onChange={(value) => setMinutes(Math.round(value))}
+          error={error}
+          onChange={(value) => change(value === null ? null : Math.round(value))}
         />
         <div className="lm-chips">
           {shortcuts.map(({ label, value }) => (
-            <button key={label} type="button" className={cx('lm-chipbtn', value === minutes && 'lm-chipbtn--on')} aria-pressed={value === minutes} onClick={() => setMinutes(value)}>
+            <button key={label} type="button" className={cx('lm-chipbtn', value === minutes && 'lm-chipbtn--on')} aria-pressed={value === minutes} onClick={() => change(value)}>
               {label}
             </button>
           ))}

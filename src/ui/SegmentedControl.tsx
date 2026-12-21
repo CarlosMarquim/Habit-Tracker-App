@@ -6,16 +6,18 @@ export interface SegmentedControlProps {
   value: string
   onChange?: (value: string) => void
   label: string
+  /** `id` do texto que explica ou aponta um erro. */
+  describedBy?: string
   disabled?: boolean
   className?: string
 }
 
 /** Padrão radiogroup: setas movem e escolhem. */
-export function SegmentedControl({ options, value, onChange, label, disabled, className }: SegmentedControlProps) {
+export function SegmentedControl({ options, value, onChange, label, describedBy, disabled, className }: SegmentedControlProps) {
   const selected = options.findIndex((o) => o.value === value)
   const tabbable = Math.max(0, selected) // sem seleção, a primeira ainda pode ser alcançada pelo Tab
   return (
-    <div className={cx('lm-root lm-seg', className)} role="radiogroup" aria-label={label}>
+    <div className={cx('lm-root lm-seg', className)} role="radiogroup" aria-label={label} aria-describedby={describedBy}>
       {options.map((option, i) => (
         <button
           key={option.value}

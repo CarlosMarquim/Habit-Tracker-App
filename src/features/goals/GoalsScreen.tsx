@@ -25,6 +25,8 @@ const EMPTY: Record<GoalLayer, string> = {
   year: 'Quem você vai ser quando sair da caverna? Escreva a primeira meta do ano.',
 }
 
+const hasManualProgress = (goal: Goal) => goal.kind === 'number' && !isAutomatic(goal)
+
 const blankGoal = (layer: GoalLayer, period: string): Goal => ({
   id: newId(), layer, period, title: '', kind: 'check', target: null, unit: null,
   manualProgress: 0, done: false, parentId: null, linkedTypeIds: [], autoMode: null,
@@ -49,7 +51,11 @@ export function GoalsScreen() {
   const { queries, goals, view, toggle, save } = useGoals(layer, period)
   /** A meta da folha aberta, como estava ao abrir. */
   const [editing, setEditing] = useState<{ goal: Goal; creating: boolean } | null>(null)
-  const [adjusting, setAdjusting] = useState<string | null>(null)
+  /** O mesmo para a folha de progresso: na virada da semana ela continua aberta, com a meta que já tinha. */
+  const [adjusting, setAdjusting] = useState<Goal | null>(null)
+  const adjusted = goals.find((goal) => goal.id === adjusting?.id) ?? adjusting
+  // Em outro aparelho, a meta deixou de ter progresso à mão.
+  if (adjusted && !hasManualProgress(adjusted)) setAdjusting(null)
   const create = () => setEditing({ goal: blankGoal(layer, period), creating: true })
 
   return (
@@ -76,7 +82,7 @@ export function GoalsScreen() {
                 view={view(goal)}
                 onToggle={() => toggle(goal)}
                 onOpen={() => setEditing({ goal, creating: false })}
-                onAdjust={isAutomatic(goal) ? undefined : () => setAdjusting(goal.id)}
+                onAdjust={hasManualProgress(goal) ? () => setAdjusting(goal) : undefined}
               />
             ))}
           </>
@@ -93,7 +99,7 @@ export function GoalsScreen() {
         />
       ) : null}
       <ProgressSheet
-        goal={goals.find((goal) => goal.id === adjusting && goal.kind === 'number' && !isAutomatic(goal)) ?? null}
+        goal={adjusted}
         onSave={(id, manualProgress) => save({ id, patch: { manualProgress } })}
         onClose={() => setAdjusting(null)}
       />

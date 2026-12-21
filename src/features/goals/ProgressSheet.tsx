@@ -1,6 +1,7 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { formatNumber } from '../../domain/format'
 import type { Goal } from '../../domain/goals'
+import { Button } from '../../ui/Button'
 import { Sheet } from '../../ui/Sheet'
 import { Stepper } from '../../ui/Stepper'
 import { useSheetWrite } from '../agenda/useSheetWrite'
@@ -19,28 +20,21 @@ export function ProgressSheet({ goal, ...props }: ProgressSheetProps) {
 }
 
 function OpenProgressSheet({ goal, onSave, onClose }: ProgressSheetProps & { goal: Goal }) {
-  const formId = useId()
   const { busy, run } = useSheetWrite(onClose)
   /** `null` até a pessoa mexer: enquanto isso, vale o que está guardado, mesmo se mudar em outro aparelho. */
-  const [touched, setTouched] = useState<number | null>(null)
-  const value = touched ?? goal.manualProgress
+  const [touched, setTouched] = useState<{ value: number | null } | null>(null)
+  const [error, setError] = useState<string | undefined>()
+  const value = touched ? touched.value : goal.manualProgress
   const unit = [goal.target === null ? null : `de ${formatNumber(goal.target)}`, goal.unit].filter(Boolean).join(' ')
 
   return (
-    <Sheet
-      title="Atualizar progresso"
-      subtitle={goal.title}
-      open
-      onClose={onClose}
-      saveForm={formId}
-      saveLabel={busy ? 'Salvando...' : 'Salvar'}
-      saveDisabled={busy !== null}
-    >
+    <Sheet title="Atualizar progresso" subtitle={goal.title} open onClose={onClose}>
       <form
-        id={formId}
+        className="grid gap-3.5"
         noValidate
         onSubmit={(e) => {
           e.preventDefault()
+          if (value === null) return setError('Use só números.')
           void run('save', async () => {
             if (value !== goal.manualProgress) await onSave(goal.id, value)
           })
@@ -53,8 +47,13 @@ function OpenProgressSheet({ goal, onSave, onClose }: ProgressSheetProps & { goa
           quickSteps={[1, 5, 10]}
           note="Toque no número para digitar."
           disabled={busy !== null}
-          onChange={setTouched}
+          error={error}
+          onChange={(next) => {
+            setTouched({ value: next })
+            setError(undefined)
+          }}
         />
+        <Button type="submit" size="lg" fullWidth loading={busy !== null}>Salvar progresso</Button>
       </form>
     </Sheet>
   )

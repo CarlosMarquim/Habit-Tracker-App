@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
@@ -84,6 +84,15 @@ async function trocarTexto(rotulo: string, texto: string) {
   await userEvent.clear(campo(rotulo))
   if (texto !== '') await userEvent.type(campo(rotulo), texto)
 }
+const salvarProgresso = () => userEvent.click(botao('Salvar progresso'))
+async function ajustar(titulo: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Atualizar progresso de ${titulo}` }))
+}
+/** O relógio passou de domingo para segunda com o app aberto. */
+function virarSemana() {
+  vi.setSystemTime(new Date(2026, 11, 28, 0, 1))
+  fireEvent(document, new Event('visibilitychange'))
+}
 const patches = () => vi.mocked(updateGoal).mock.calls.map(([, id, patch]) => [id, patch])
 
 describe('camadas e períodos', () => {
@@ -119,6 +128,36 @@ describe('camadas e períodos', () => {
     expect(await screen.findByText('Planejado: 3 h (0 h feitas e 3 h por fazer)')).toBeInTheDocument()
     expect(screen.getByText('O planejado não chega a 4 h.')).toBeInTheDocument()
     expect(ensureWeekCopy).not.toHaveBeenCalled()
+  })
+})
+
+describe('virada da semana com a tela aberta', () => {
+  it('a tela passa para a semana nova; quem escolheu outro período continua nele', async () => {
+    abrir([meta('v', 'Treinos'), meta('n', 'Correr', { period: '2026-12-28' }), meta('m', 'Ler 2 livros', { layer: 'month', period: '2026-11' })])
+    await screen.findByText('Treinos')
+    virarSemana()
+    expect(await screen.findByText('Correr')).toBeInTheDocument()
+    expect(screen.getByText('28 de dezembro a 3 de janeiro')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: 'Mês' }))
+    await userEvent.click(botao('Período anterior'))
+    vi.setSystemTime(new Date(2027, 0, 4, 9))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(await screen.findByText('Ler 2 livros')).toBeInTheDocument()
+  })
+
+  it('a folha de progresso continua aberta com o valor, e grava na meta com que foi aberta', async () => {
+    abrir([meta('t', 'Treinos')])
+    await ajustar('Treinos')
+    await userEvent.click(botao('+5'))
+    virarSemana()
+    expect(await screen.findByText(/^Nenhuma meta nesta semana/)).toBeInTheDocument()
+    expect(campo('Progresso')).toHaveValue('5')
+    await salvarProgresso()
+    await fechou()
+    expect(patches()).toEqual([['t', { manualProgress: 5 }]])
+    await userEvent.click(botao('Período anterior'))
+    expect(await screen.findByText('5 / 5 vezes')).toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 
@@ -171,6 +210,8 @@ describe('criar', () => {
     await criar()
     expect(screen.getByText('Escolha ao menos um tipo de bloco.')).toBeInTheDocument()
     expect(screen.getByText('Escolha Horas ou Vezes.')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Tipos de bloco' })).toHaveAccessibleDescription('Escolha ao menos um tipo de bloco.')
+    expect(screen.getByRole('radiogroup', { name: 'O que somar' })).toHaveAccessibleDescription('Escolha Horas ou Vezes.')
     await userEvent.click(botao('Estudo'))
     await criar()
     expect(screen.queryByText('Escolha ao menos um tipo de bloco.')).toBeNull()
@@ -224,19 +265,37 @@ describe('progresso', () => {
     expect(botao('Menos 1')).toBeDisabled()
     await userEvent.click(botao('Mais 1'))
     await userEvent.click(botao('+5'))
-    await userEvent.click(botao('Salvar'))
+    await userEvent.click(botao('+5'))
+    await salvarProgresso()
     await fechou()
-    expect(patches()).toEqual([['t', { manualProgress: 6 }]])
-    expect(await screen.findByText('6 / 120 vezes')).toBeInTheDocument()
+    expect(patches()).toEqual([['t', { manualProgress: 11 }]])
+    expect(await screen.findByText('11 / 120 vezes')).toBeInTheDocument()
   })
 
   it('meta sem alvo mostra o valor num botão que abre o ajuste', async () => {
     abrir([meta('p', 'Páginas lidas', { target: null, unit: 'páginas', manualProgress: 86 })])
-    expect(await screen.findByText('Sem alvo')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Editar Páginas lidas' })).toHaveAccessibleDescription('Sem alvo')
     await userEvent.click(botao('Ajustar Páginas lidas: 86 páginas'))
     await trocarTexto('Progresso', '90')
-    await userEvent.click(botao('Salvar'))
+    await salvarProgresso()
     expect(await screen.findByText('90 páginas')).toBeInTheDocument()
+  })
+
+  it.each(['Enter', 'botão'])('campo de progresso vazio não grava o algarismo que sobrou (%s)', async (jeito) => {
+    abrir([meta('p', 'Páginas', { target: 100, unit: null, manualProgress: 86 })])
+    await ajustar('Páginas')
+    await userEvent.type(campo('Progresso'), '{Backspace}{Backspace}')
+    if (jeito === 'Enter') await userEvent.keyboard('{Enter}')
+    else await salvarProgresso()
+    expect(await screen.findByText('Use só números.')).toBeInTheDocument()
+    expect(campo('Progresso')).toHaveValue('')
+    expect(campo('Progresso')).toBeInvalid()
+    expect(updateGoal).not.toHaveBeenCalled()
+    await userEvent.type(campo('Progresso'), '90')
+    expect(screen.queryByText('Use só números.')).toBeNull()
+    await salvarProgresso()
+    await fechou()
+    expect(patches()).toEqual([['p', { manualProgress: 90 }]])
   })
 
   it('meta automática não oferece ajuste manual', async () => {
@@ -310,6 +369,28 @@ describe('editar e apagar', () => {
     expect(patches()).toEqual([['t', { kind: 'check', target: null, unit: null }]])
   })
 
+  it('meta concluída que vira Número não guarda o "concluída", mas o progresso fica', async () => {
+    abrir([meta('c', 'Ler', { kind: 'check', target: null, unit: null, done: true, manualProgress: 3 })])
+    await editar('Ler')
+    await userEvent.click(opcao('Número'))
+    await userEvent.click(botao('Salvar'))
+    await fechou()
+    expect(patches()).toEqual([['c', { kind: 'number', done: false }]])
+    expect(goalBank.goals[0].manualProgress).toBe(3)
+  })
+
+  it('tipo apagado em outro aparelho: diz o motivo e relê os tipos', async () => {
+    abrir([estudo()])
+    await editar('Horas de estudo')
+    bank.types = bank.types.filter((type) => type.id !== 'tre')
+    await userEvent.click(botao('Treino'))
+    await userEvent.click(botao('Salvar'))
+    expect(await screen.findByText('Este tipo de bloco não existe mais.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Treino' })).toBeNull())
+    expect(screen.getByRole('dialog', { name: 'Editar meta' })).toBeInTheDocument()
+  })
+
   it('levar uma meta automática para o mês tira as ligações e a mostra no mês', async () => {
     abrir([estudo()])
     await editar('Horas de estudo')
@@ -361,7 +442,7 @@ describe('editar e apagar', () => {
     await trocarTexto('Título', 'Outro')
     await userEvent.click(botao('Treino'))
     await userEvent.click(botao('Salvar'))
-    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    expect(await screen.findByText('Este tipo de bloco não existe mais.')).toBeInTheDocument()
     await trocarTexto('Título', 'Horas de estudo')
     await userEvent.click(botao('Treino'))
     await userEvent.click(botao('Salvar'))

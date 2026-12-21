@@ -36,7 +36,7 @@ interface Form {
 }
 
 /** O que a folha grava. O progresso e a meta-mãe ficam como estão. */
-type Fields = Required<Omit<GoalPatch, 'manualProgress' | 'done' | 'parentId'>>
+type Fields = Required<Omit<GoalPatch, 'manualProgress' | 'parentId'>>
 
 const formOf = (goal: Goal): Form => ({
   layer: goal.layer,
@@ -72,6 +72,8 @@ export interface GoalSheetProps {
  */
 export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) {
   const formId = useId()
+  const typesErrorId = useId()
+  const modeErrorId = useId()
   const today = useToday()
   const { save, remove } = useGoalActions()
   const { query: typesQuery, types } = useBlockTypes()
@@ -125,6 +127,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       period: periodIn(form.layer),
       title: touched.title === undefined ? goal.title : title,
       kind: form.kind,
+      done: isNumber ? false : goal.done,
       target: isNumber ? target.value : null,
       unit: isNumber ? unit : null,
       autoMode: summing ? form.mode : null,
@@ -189,6 +192,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
                   <ChipGroup
                     multiple
                     label="Tipos de bloco"
+                    describedBy={errors.typeIds && typesErrorId}
                     options={types.map((type) => ({ value: type.id, label: type.name }))}
                     value={form.typeIds}
                     disabled={locked}
@@ -196,11 +200,11 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
                   />
                 )}
               </QueryBoundary>
-              <FieldError text={errors.typeIds} />
+              <FieldError id={typesErrorId} text={errors.typeIds} />
             </div>
             <div className="grid gap-1">
-              <SegmentedControl label="O que somar" options={MODES} value={form.mode ?? ''} disabled={locked} onChange={(mode) => change({ mode: mode as Goal['autoMode'] })} />
-              <FieldError text={errors.mode} />
+              <SegmentedControl label="O que somar" describedBy={errors.mode && modeErrorId} options={MODES} value={form.mode ?? ''} disabled={locked} onChange={(mode) => change({ mode: mode as Goal['autoMode'] })} />
+              <FieldError id={modeErrorId} text={errors.mode} />
             </div>
           </>
         ) : null}
@@ -243,6 +247,6 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   )
 }
 
-function FieldError({ text }: { text?: string }) {
-  return text ? <p role="alert" className="m-0 mt-1 text-footnote font-medium text-label">{text}</p> : null
+function FieldError({ id, text }: { id: string; text?: string }) {
+  return text ? <p id={id} role="alert" className="m-0 mt-1 text-footnote font-medium text-label">{text}</p> : null
 }

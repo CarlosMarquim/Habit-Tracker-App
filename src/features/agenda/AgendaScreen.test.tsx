@@ -282,6 +282,20 @@ describe('marcar', () => {
     expect(botao('Salvar')).toBeDisabled()
   })
 
+  it('campo de minutos vazio não grava o algarismo que sobrou', async () => {
+    abrir({ weeks: [copia(ATUAL, { b: { done: true, actualMinutes: 90 } })] })
+    await userEvent.click(marca(await dia('Quarta, 23'), /^Treino/))
+    const campo = screen.getByRole('textbox', { name: 'Minutos' })
+    await userEvent.type(campo, '{Backspace}{Backspace}')
+    await userEvent.click(botao('Salvar'))
+    expect(screen.getByText('Use só números.')).toBeInTheDocument()
+    expect(campo).toHaveValue('')
+    expect(updateWeekBlock).not.toHaveBeenCalled()
+    await userEvent.click(botao('Como planejado'))
+    expect(campo).toHaveValue('90')
+    expect(screen.queryByText('Use só números.')).toBeNull()
+  })
+
   it('se o banco recusa, a marca volta e o aviso aparece', async () => {
     abrir({ weeks: [copia(ATUAL)] })
     const quarta = await dia('Quarta, 23')
