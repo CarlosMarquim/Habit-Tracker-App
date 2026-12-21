@@ -57,6 +57,20 @@ export function weeklyAutoProgress(goal: Goal, weekBlocks: WeekBlock[], today: C
   return { done, planned, shortfall: goal.target !== null && planned < goal.target }
 }
 
+/** O progresso das metas somadas da agenda, por id. Uma meta fica de fora se `blocksOf` não tem os blocos da semana dela. */
+export function autoProgressById(
+  goals: Goal[],
+  blocksOf: (weekStart: CalendarDate) => WeekBlock[] | undefined,
+  today: CalendarDate,
+): Map<string, AutoProgress> {
+  return new Map(
+    goals.filter(isAutomatic).flatMap((goal) => {
+      const blocks = blocksOf(goal.period)
+      return blocks ? [[goal.id, weeklyAutoProgress(goal, blocks, today)] as const] : []
+    }),
+  )
+}
+
 export function isGoalComplete(goal: Goal, autoDone?: number): boolean {
   if (goal.kind === 'check') return goal.done
   if (goal.target === null) return false
@@ -109,19 +123,47 @@ export function parentPeriods(layer: GoalLayer, period: string): { layer: GoalLa
     .flatMap((parent) => [...new Set([periodKey(parent, from), periodKey(parent, to)])].map((key) => ({ layer: parent, period: key })))
 }
 
-/** A meta diz que soma da agenda, mas não tem tipos: a gravação parou entre a meta e as ligações. */
-export function isHalfSaved(goal: Goal): boolean {
-  return goal.autoMode !== null && goal.linkedTypeIds.length === 0
+type Placed = Pick<Goal, 'layer' | 'period'>
+
+/** Uma meta pode estar ligada a outra: a mãe é de uma camada acima e os períodos se tocam. */
+export function canBeChildOf(child: Placed, parent: Placed): boolean {
+  return canLinkTo(child.layer, parent.layer) && periodsOverlap(child.layer, child.period, parent.layer, parent.period)
 }
 
-/** Metas pendentes que ainda não existem (pelo título) no período atual. De títulos iguais, só a primeira. */
-export function carryCandidates(pending: Goal[], current: Goal[]): Goal[] {
-  const titles = new Set(current.filter((g) => !isHalfSaved(g)).map((g) => g.title))
-  return pending.filter((g) => {
-    if (titles.has(g.title)) return false
-    titles.add(g.title)
-    return true
+export type CarryStep =
+  | { goal: Goal; step: 'create' }
+  /** A cópia existe, mas a gravação parou antes das ligações com os tipos. */
+  | { goal: Goal; step: 'repair'; copyId: string }
+  /** Já está no período atual: não há o que trazer. */
+  | { goal: Goal; step: 'present' }
+
+const titleKey = (goal: Goal) => goal.title.trim().toLocaleLowerCase('pt-BR')
+
+/** Diz que soma da agenda, mas não tem os tipos que a origem tem. */
+function isUnfinishedCopy(goal: Goal, source: Goal): boolean {
+  return isAutomatic(source) && goal.autoMode === source.autoMode && goal.linkedTypeIds.length === 0
+}
+
+/**
+ * O que falta para cada pendente estar no período atual. `copies` diz, pelo id da origem, que cópia este
+ * aparelho criou. Sem isso vale o título, que é o que se sabe das trazidas em outro aparelho.
+ */
+export function carryPlan(pending: Goal[], current: Goal[], copies: ReadonlyMap<string, string>): CarryStep[] {
+  const taken = new Set<string>()
+  return pending.map((goal): CarryStep => {
+    const copy = current.find((g) => g.id === copies.get(goal.id))
+    const ofOthers = new Set([...copies].filter(([source]) => source !== goal.id).map(([, id]) => id))
+    const same = copy ? [copy] : current.filter((g) => titleKey(g) === titleKey(goal) && !ofOthers.has(g.id) && !taken.has(g.id))
+    if (same.length === 0) return { goal, step: 'create' }
+    if (same.some((g) => !isUnfinishedCopy(g, goal))) return { goal, step: 'present' }
+    taken.add(same[0].id)
+    return { goal, step: 'repair', copyId: same[0].id }
   })
+}
+
+/** As pendentes que ainda não estão no período atual. */
+export function carryCandidates(pending: Goal[], current: Goal[], copies: ReadonlyMap<string, string> = new Map()): Goal[] {
+  return carryPlan(pending, current, copies).filter(({ step }) => step !== 'present').map(({ goal }) => goal)
 }
 
 /** Copia a meta para um novo período. A meta-mãe só continua se ainda cobrir o novo período. */

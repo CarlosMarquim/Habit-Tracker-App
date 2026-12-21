@@ -1,5 +1,5 @@
 import type { PostgrestError, SupabaseClient } from '@supabase/supabase-js'
-import type { Goal, GoalLayer } from '../domain/goals'
+import { canBeChildOf, type Goal, type GoalLayer } from '../domain/goals'
 import { BlockTypeGoneError } from './agenda'
 import { goalFromRow, goalPatchToRow, goalToRow } from './mappers'
 import type { GoalRow } from './rows'
@@ -85,13 +85,31 @@ export async function saveGoal(db: SupabaseClient, goal: Goal): Promise<void> {
 /** Os campos que mudam depois de a meta existir. */
 export type GoalPatch = Partial<Omit<Goal, 'id'>>
 
+const RELEASE_BATCH = 100 // os ids vão no endereço do pedido, que tem tamanho máximo
+
+/** Desfaz a ligação das metas que não cabem mais embaixo de `id`, na camada e no período novos dela. */
+async function releaseChildren(db: SupabaseClient, id: string, patch: GoalPatch): Promise<void> {
+  const { data, error } = await db.from('goals').select('layer, period').eq('id', id)
+  if (error) throw error
+  const [stored] = data as Pick<Goal, 'layer' | 'period'>[]
+  if (!stored) throw new GoalGoneError()
+  const moved = { layer: patch.layer ?? stored.layer, period: patch.period ?? stored.period }
+  const ids = (await listChildGoals(db, id)).filter((child) => !canBeChildOf(child, moved)).map((child) => child.id)
+  for (let i = 0; i < ids.length; i += RELEASE_BATCH) {
+    const { error: releaseError } = await db.from('goals').update({ parent_id: null }).eq('parent_id', id).in('id', ids.slice(i, i + RELEASE_BATCH))
+    if (releaseError) throw releaseError
+  }
+}
+
 /**
  * Grava só os campos que vieram, e as ligações só se vieram. Se a meta já foi apagada em outro aparelho,
  * falha com `GoalGoneError`, sem trazê-la de volta. São dois passos: se falhar no meio, refazer com o mesmo patch
  * termina certo. Soltar as ligações vem antes: se a pessoa desistir, o tipo não fica "em uso" por uma meta
- * que não o mostra.
+ * que não o mostra. Pela mesma razão, ao trocar de camada ou de período, antes de tudo saem as ligadas que
+ * deixam de poder ter esta como meta-mãe.
  */
 export async function updateGoal(db: SupabaseClient, id: string, patch: GoalPatch): Promise<void> {
+  if (patch.layer !== undefined || patch.period !== undefined) await releaseChildren(db, id, patch)
   const links = patch.linkedTypeIds
   if (links?.length === 0) await setLinks(db, id, links)
   const row = goalPatchToRow(patch)

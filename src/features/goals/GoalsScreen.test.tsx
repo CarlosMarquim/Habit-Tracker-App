@@ -335,13 +335,13 @@ describe('editar e apagar', () => {
   })
 
   it('grava só o que mudou, sem tocar nas ligações nem na meta-mãe', async () => {
-    abrir([estudo({ parentId: 'mae' })])
+    abrir([estudo({ parentId: 'mae' }), meta('mae', 'Estudar no mês', { layer: 'month', period: '2026-12' })])
     await editar('Horas de estudo')
     await trocarTexto('Alvo', '6')
     await userEvent.click(botao('Salvar'))
     await fechou()
     expect(patches()).toEqual([['h', { target: 6 }]])
-    expect(goalBank.goals[0].parentId).toBe('mae')
+    expect(goalBank.goals.find((g) => g.id === 'h')?.parentId).toBe('mae')
   })
 
   it('salvar sem mudar nada só fecha', async () => {

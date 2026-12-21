@@ -107,6 +107,33 @@ describe('metas (banco real)', () => {
     expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([{ ...child, parentId: null }])
   })
 
+  it('a mãe que troca de camada solta só as ligadas que não cabem mais nela', async () => {
+    const parent = makeGoal({ layer: 'year', period: '2026', title: 'Mãe' })
+    const month = makeGoal({ layer: 'month', period: '2026-12', parentId: parent.id })
+    const near = makeGoal({ title: 'A', parentId: parent.id })
+    const far = makeGoal({ title: 'B', period: '2026-11-02', parentId: parent.id })
+    for (const goal of [parent, month, near, far]) await saveGoal(a.db, goal)
+    await updateGoal(a.db, parent.id, { title: 'Mãe 2' })
+    expect(await listChildGoals(a.db, parent.id)).toHaveLength(3)
+
+    await updateGoal(a.db, parent.id, { layer: 'month', period: '2026-12' })
+    expect((await listChildGoals(a.db, parent.id)).map((g) => g.id)).toEqual([near.id])
+    expect(await listGoals(a.db, 'week', '2026-11-02')).toEqual([{ ...far, parentId: null }])
+    expect(await listGoals(a.db, 'month', '2026-12')).toContainEqual({ ...month, parentId: null })
+  })
+
+  it('se a troca de camada para no meio, refazer termina certo', async () => {
+    const parent = makeGoal({ layer: 'month', period: '2026-12', title: 'Mãe' })
+    const child = makeGoal({ parentId: parent.id })
+    await saveGoal(a.db, parent)
+    await saveGoal(a.db, child)
+    // O banco recusa a mãe inexistente depois de as ligadas saírem.
+    const moved = { layer: 'week' as const, period: '2026-12-21' }
+    await expect(updateGoal(a.db, parent.id, { ...moved, parentId: crypto.randomUUID() })).rejects.toBeInstanceOf(ParentGoalGoneError)
+    await updateGoal(a.db, parent.id, { ...moved, parentId: null })
+    expect((await listGoals(a.db, 'week', '2026-12-21')).map((g) => g.parentId)).toEqual([null, null])
+  })
+
   it('ligar a uma meta-mãe que já foi apagada diz o motivo, ao criar e ao editar', async () => {
     const orphan = makeGoal({ parentId: crypto.randomUUID() })
     await expect(saveGoal(a.db, orphan)).rejects.toBeInstanceOf(ParentGoalGoneError)

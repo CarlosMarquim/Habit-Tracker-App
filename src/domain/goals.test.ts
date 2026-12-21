@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WeekBlock } from './agenda'
-import { canLinkTo, carryCandidates, carryOver, parentPeriods, pendingGoals, periodDays, periodKey, periodsOverlap, shiftPeriod, weeklyAutoProgress, type Goal } from './goals'
+import { canLinkTo, carryCandidates, carryOver, carryPlan, parentPeriods, pendingGoals, periodDays, periodKey, periodsOverlap, shiftPeriod, weeklyAutoProgress, type Goal } from './goals'
 
 const block = (id: string, typeId: string, date: string, start: string, end: string, actual: number | null): WeekBlock =>
   ({ id, typeId, date, start, end, detail: null, done: actual !== null, actualMinutes: actual, origin: 'base' })
@@ -105,14 +105,38 @@ describe('períodos e metas trazidas', () => {
     expect(carryCandidates([ler], [])).toEqual([ler])
   })
 
-  it('duas pendentes com o mesmo título são oferecidas uma vez só', () => {
+  it('o título é comparado sem maiúsculas nem espaços em volta, e pendentes de título igual são oferecidas todas', () => {
     const ler = goal({ id: 'ler', title: 'Ler' })
-    expect(carryCandidates([ler, { ...ler, id: 'ler2' }], [])).toEqual([ler])
+    const ler2 = { ...ler, id: 'ler2' }
+    expect(carryCandidates([ler, ler2], [])).toEqual([ler, ler2])
+    expect(carryCandidates([ler, ler2], [{ ...ler, id: 'x', title: ' LER ' }])).toEqual([])
   })
 
-  it('a cópia que ficou sem as ligações com os tipos não conta como trazida', () => {
+  it('a cópia de uma pendente não esconde a outra de título igual', () => {
+    const ler = goal({ id: 'ler', title: 'Ler' })
+    const ler2 = { ...ler, id: 'ler2' }
+    expect(carryPlan([ler, ler2], [{ ...ler, id: 'c1' }], new Map([['ler', 'c1']]))).toEqual([
+      { goal: ler, step: 'present' }, { goal: ler2, step: 'create' },
+    ])
+  })
+
+  it('a cópia que ficou sem as ligações é consertada, e uma só vez', () => {
     const estudar = goal({ id: 'est', title: 'Estudar' })
-    expect(carryCandidates([estudar], [{ ...estudar, id: 'x', linkedTypeIds: [] }])).toEqual([estudar])
+    const half = { ...estudar, id: 'x', linkedTypeIds: [] }
+    const other = { ...estudar, id: 'est2' }
+    expect(carryPlan([estudar, other], [half], new Map())).toEqual([
+      { goal: estudar, step: 'repair', copyId: 'x' }, { goal: other, step: 'create' },
+    ])
+    // Mudou de nome, mas o aparelho sabe que é a cópia.
+    expect(carryPlan([estudar], [{ ...half, title: 'Outro' }], new Map([['est', 'x']]))).toEqual([{ goal: estudar, step: 'repair', copyId: 'x' }])
+  })
+
+  it('meta da própria pessoa com o mesmo título conta como presente, e a origem sem tipos não conserta nada', () => {
+    const estudar = goal({ id: 'est', title: 'Estudar' })
+    const own = goal({ id: 'x', title: 'Estudar', autoMode: null, linkedTypeIds: [], manualProgress: 3 })
+    expect(carryPlan([estudar], [own], new Map())).toEqual([{ goal: estudar, step: 'present' }])
+    const halfSource = { ...estudar, linkedTypeIds: [] }
+    expect(carryPlan([halfSource], [{ ...halfSource, id: 'x' }], new Map())).toEqual([{ goal: halfSource, step: 'present' }])
   })
 
   it('diz em que períodos pode estar a meta-mãe', () => {

@@ -7,7 +7,7 @@ import { deleteGoal, GoalGoneError, ParentGoalGoneError, saveGoal, updateGoal, t
 import { baseBlocksQuery, blockTypesQuery, goalsQuery, storedWeekQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
 import { blocksForWeek } from '../../domain/agenda'
-import { isAutomatic, periodDays, weeklyAutoProgress, type AutoProgress, type Goal, type GoalLayer } from '../../domain/goals'
+import { autoProgressById, canBeChildOf, periodDays, type AutoProgress, type Goal, type GoalLayer } from '../../domain/goals'
 import type { Write } from '../agenda/useRoutine'
 import { goalView, type GoalView } from './goalView'
 
@@ -40,7 +40,13 @@ function applyGoalWrite(queryClient: QueryClient, write: Write<Goal, GoalPatch>)
   const current = goalLists(queryClient)
     .flatMap(([, list]) => list ?? [])
     .find((goal) => goal.id === id)
-  if (current) placeGoal(queryClient, { ...current, ...patch })
+  if (!current) return
+  const goal = { ...current, ...patch }
+  placeGoal(queryClient, goal)
+  if (patch.layer === undefined && patch.period === undefined) return
+  // Como `updateGoal`: quem não cabe mais embaixo dela fica sem meta-mãe.
+  const children = goalLists(queryClient).flatMap(([, list]) => (list ?? []).filter((g) => g.parentId === id && !canBeChildOf(g, goal)))
+  for (const child of children) placeGoal(queryClient, { ...child, parentId: null })
 }
 
 /** Como no banco: apagar a meta-mãe não apaga as ligadas, só solta. */
@@ -118,8 +124,7 @@ export function useGoals(layer: GoalLayer, period: string): Goals {
   const typesResult = useQuery({ ...blockTypesQuery(supabase), enabled: inWeek })
 
   const goals = [...(goalsResult.data ?? [])].sort(byTitle)
-  const blocks = inWeek ? blocksForWeek(period, baseResult.data ?? [], weekResult.data) : []
-  const auto = new Map(goals.filter(isAutomatic).map((goal) => [goal.id, weeklyAutoProgress(goal, blocks, today)]))
+  const auto = autoProgressById(goals, (start) => blocksForWeek(start, baseResult.data ?? [], weekResult.data), today)
   const typeNames = new Map((typesResult.data ?? []).map((type) => [type.id, type.name]))
   const ended = periodDays(layer, period).to < today
 

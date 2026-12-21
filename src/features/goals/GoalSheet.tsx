@@ -1,11 +1,13 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useId, useRef, useState } from 'react'
 import { QueryBoundary } from '../../app/QueryBoundary'
 import { useChangedFields } from '../../app/useChangedFields'
 import { useToday } from '../../app/useToday'
 import type { GoalPatch } from '../../data/goals'
+import { childGoalsQuery } from '../../data/queries'
+import { supabase } from '../../data/supabase'
 import { formatNumber, parseNumber } from '../../domain/format'
-import { isAutomatic, periodDays, periodKey, type Goal, type GoalLayer } from '../../domain/goals'
+import { canBeChildOf, isAutomatic, periodDays, periodKey, type Goal, type GoalLayer } from '../../domain/goals'
 import { Button } from '../../ui/Button'
 import { ChipGroup } from '../../ui/ChipGroup'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
@@ -96,13 +98,32 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   const queryClient = useQueryClient()
   const period = periodIn(form.layer)
   const choices = useParentChoices(form.layer, period)
-  // As da camada em que a meta está: dizem o nome da mãe que ficou para trás ao trocar de camada.
-  const before = useParentChoices(goal.layer, goal.period)
   const parentOptions = choices.goals.filter((option) => option.id !== goal.id)
   const parent = parentOptions.find((option) => option.id === form.parentId) ?? null
-  /** Sem mexer na camada nem na ligação, ela segue o que está guardado. */
   const relinking = form.layer !== goal.layer || touched.parentId !== undefined
-  const lostParent = relinking && choices.loaded && !parent ? before.goals.find((option) => option.id === form.parentId) : undefined
+
+  // Uma ligação que já veio inválida do banco. Antes de dizer isso, relê as opções: a mãe pode ser nova.
+  const suspect = !relinking && form.parentId !== null && choices.loaded && !parent
+  const [confirmedLost, setConfirmedLost] = useState(false)
+  const asked = useRef(false)
+  useEffect(() => {
+    if (!suspect || asked.current) return
+    asked.current = true
+    void Promise.all(choices.queries.map((query) => query.refetch())).then((results) => {
+      if (results.every((result) => !result.isError)) setConfirmedLost(true)
+    })
+  })
+  /** A meta fica sem mãe ao salvar: a que estava ali não vale nesta camada e período. */
+  const parentLost = form.parentId !== null && choices.loaded && !parent && (relinking || confirmedLost)
+  const lostTitle = parentLost
+    ? queryClient.getQueriesData<Goal[]>({ queryKey: ['goals'] }).flatMap(([, list]) => list ?? []).find((g) => g.id === form.parentId)?.title
+    : undefined
+
+  const moving = !creating && form.layer !== goal.layer
+  const childrenQuery = useQuery({ ...childGoalsQuery(supabase, goal.id), enabled: !creating && goal.layer !== 'week' })
+  const linked = (childrenQuery.data ?? []).filter((child) => canBeChildOf(child, goal))
+  const released = moving ? linked.filter((child) => !canBeChildOf(child, { layer: form.layer, period })).length : 0
+  const childrenUnknown = moving && childrenQuery.isEnabled && childrenQuery.data === undefined
 
   function change(patch: Partial<Form>) {
     setTouched((current) => ({ ...current, ...patch }))
@@ -133,6 +154,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
     if (summing && typeIds.length === 0) found.typeIds = 'Escolha ao menos um tipo de bloco.'
     if (summing && form.mode === null) found.mode = 'Escolha Horas ou Vezes.'
     if (relinking && form.parentId !== null && !choices.loaded) found.parentId = 'Não deu para conferir a meta-mãe. Tente de novo.'
+    if (childrenUnknown) found.layer = 'Não deu para conferir as metas ligadas. Tente de novo.'
     setErrors(found)
     if (Object.keys(found).length > 0) return null
 
@@ -149,7 +171,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       unit: isNumber ? unit : null,
       autoMode: summing ? form.mode : null,
       linkedTypeIds: summing ? typeIds : [],
-      parentId: relinking ? (parent?.id ?? null) : goal.parentId,
+      parentId: parentLost ? null : form.parentId,
     }
   }
 
@@ -172,8 +194,6 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   }
 
   const locked = busy !== null
-  /** Já lidas pela lista de ligadas da tela. */
-  const hasLinked = (queryClient.getQueryData<Goal[]>(['childGoals', goal.id]) ?? []).length > 0
   return (
     <Sheet
       title={creating ? 'Nova meta' : 'Editar meta'}
@@ -195,6 +215,13 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
         <div className="grid gap-2">
           <p className="m-0 text-footnote text-label-2">Camada</p>
           <SegmentedControl label="Camada" options={LAYERS} value={form.layer} disabled={locked} onChange={(layer) => change({ layer: layer as GoalLayer })} />
+          {moving ? <QueryBoundary queries={[childrenQuery]} skeleton={null}>{null}</QueryBoundary> : null}
+          {released > 0 ? (
+            <p role="status" className="m-0 text-footnote text-label-2">
+              {released === 1 ? 'Ao salvar, 1 meta ligada a esta perde a ligação.' : `Ao salvar, ${released} metas ligadas a esta perdem a ligação.`}
+            </p>
+          ) : null}
+          <FieldError text={errors.layer} />
         </div>
         <div className="grid gap-2">
           <p className="m-0 text-footnote text-label-2">Tipo</p>
@@ -251,9 +278,9 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
               <ParentField options={parentOptions} selected={parent} disabled={locked} onChange={(parentId) => change({ parentId })} />
             ) : null}
           </QueryBoundary>
-          {lostParent ? (
+          {parentLost ? (
             <p role="status" className="m-0 text-footnote text-label-2 wrap-anywhere">
-              “{lostParent.title}” não pode ser a meta-mãe aqui. Ao salvar, a meta fica sem ligação.
+              {lostTitle === undefined ? 'A meta-mãe de antes' : `“${lostTitle}”`} não pode ser a meta-mãe aqui. Ao salvar, a meta fica sem ligação.
             </p>
           ) : null}
           <FieldError text={errors.parentId} />
@@ -268,7 +295,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       <ConfirmDialog
         open={confirming}
         title="Apagar esta meta?"
-        text={`“${goal.title}” sai da lista e não volta.${hasLinked ? ' As metas ligadas a ela continuam, sem a ligação.' : ''}`}
+        text={`“${goal.title}” sai da lista e não volta.${keptText(linked.length)}`}
         confirmLabel="Apagar meta"
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
@@ -278,6 +305,12 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       />
     </Sheet>
   )
+}
+
+/** O que acontece com as metas ligadas a uma que é apagada. */
+function keptText(count: number): string {
+  if (count === 0) return ''
+  return count === 1 ? ' A meta ligada a ela continua, sem a ligação.' : ` As ${count} metas ligadas a ela continuam, sem a ligação.`
 }
 
 function FieldError({ id, text }: { id?: string; text?: string }) {

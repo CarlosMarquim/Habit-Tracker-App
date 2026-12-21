@@ -73,7 +73,7 @@ export function GoalsScreen() {
         onPrev={() => show(layer, shiftPeriod(layer, period, -1))}
         onNext={() => show(layer, shiftPeriod(layer, period, 1))}
       />
-      <CarryOverCard layer={layer} period={period} />
+      <CarryOverCard key={`${layer} ${period}`} layer={layer} period={period} />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="lista" />}>
         {goals.length === 0 ? (
           <EmptyState icon="metas" text={EMPTY[layer]} actionLabel="Criar meta" onAction={create} />

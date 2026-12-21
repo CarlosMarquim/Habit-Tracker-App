@@ -1,12 +1,13 @@
 import { vi } from 'vitest'
 import { BlockTypeGoneError } from '../data/agenda'
 import * as goals from '../data/goals'
-import type { Goal } from '../domain/goals'
+import { canBeChildOf, type Goal } from '../domain/goals'
 import { bank } from './agendaBank'
 
 /**
  * Banco de mentira das metas: ligar a um tipo ou a uma meta-mãe exige que existam, apagar a mãe solta as
- * ligadas, e atualizar uma meta apagada falha sem trazê-la de volta. O arquivo de teste precisa trocar as funções de `src/data/goals` por `vi.fn()`.
+ * ligadas, mudar a mãe de camada solta as que não cabem mais, e atualizar uma meta apagada falha sem trazê-la
+ * de volta. O arquivo de teste precisa trocar as funções de `src/data/goals` por `vi.fn()`.
  */
 export const goalBank: { goals: Goal[] } = { goals: [] }
 
@@ -30,7 +31,12 @@ export function mockGoals(start: Goal[] = []) {
     goalBank.goals = [...goalBank.goals.filter((g) => g.id !== goal.id), goal]
   })
   vi.mocked(goals.updateGoal).mockReset().mockImplementation(async (_db, id, patch) => {
-    if (!goalBank.goals.some((g) => g.id === id)) throw new goals.GoalGoneError()
+    const stored = goalBank.goals.find((g) => g.id === id)
+    if (!stored) throw new goals.GoalGoneError()
+    const moved = { ...stored, ...patch }
+    if (patch.layer !== undefined || patch.period !== undefined) {
+      goalBank.goals = goalBank.goals.map((g) => (g.parentId === id && !canBeChildOf(g, moved) ? { ...g, parentId: null } : g))
+    }
     needParent(patch.parentId)
     needTypes(patch.linkedTypeIds)
     goalBank.goals = goalBank.goals.map((g) => (g.id === id ? { ...g, ...patch } : g))

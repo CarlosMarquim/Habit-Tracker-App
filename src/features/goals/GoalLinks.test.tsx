@@ -3,11 +3,11 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
-import { ensureWeekCopy, getStoredWeek } from '../../data/agenda'
-import { listGoals, saveGoal, updateGoal } from '../../data/goals'
+import { BlockTypeGoneError, ensureWeekCopy, getStoredWeek, updateWeekBlock } from '../../data/agenda'
+import { deleteGoal, listChildGoals, listGoals, saveGoal, updateGoal } from '../../data/goals'
 import type { StoredWeek } from '../../domain/agenda'
 import type { Goal } from '../../domain/goals'
-import { bloco, mockWeeks, resetBank, semana, tipo } from '../../test/agendaBank'
+import { bank, bloco, mockWeeks, resetBank, semana, tipo } from '../../test/agendaBank'
 import { goalBank, meta, mockGoals } from '../../test/goalBank'
 import { renderApp } from '../../test/render'
 import { useCarryOver, type CarryOver } from './useGoalLinks'
@@ -42,6 +42,7 @@ vi.mock('../../data/agenda', async (original) => ({
   deleteWeekBlock: vi.fn(),
 }))
 
+const NAO_CARREGOU = 'Não foi possível carregar.'
 const AVISO_FALHA = 'Não deu para salvar. Tente de novo.'
 const PASSADA = '2026-12-14'
 const ATUAL = '2026-12-21'
@@ -52,16 +53,20 @@ const passada = (id: string, title: string, extra: Partial<Goal> = {}) => meta(i
 const horas = (extra: Partial<Goal> = {}) => meta('h', 'Estudar', { target: 40, unit: null, autoMode: 'hours', linkedTypeIds: ['fac'], ...extra })
 
 beforeEach(() => {
+  localStorage.clear()
   vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 23, 9) }) // quarta
 })
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.useRealTimers()
 })
 
-function abrir(goals: Goal[], { camada = 'semana', weeks = [] as StoredWeek[] } = {}) {
+/** `antes` mexe no banco depois de montado e antes de a tela ler. */
+function abrir(goals: Goal[], { camada = 'semana', weeks = [] as StoredWeek[], antes = () => {} } = {}) {
   resetBank({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')], weeks })
   mockWeeks()
   mockGoals(goals)
+  antes()
   return renderApp(<AppRoutes />, {
     route: `/metas?camada=${camada}`,
     seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['habits'], []], [['tasks'], []]],
@@ -84,6 +89,13 @@ const ligadas = async () =>
   within(await screen.findByRole('list', { name: 'Ligadas a esta meta' })).getAllByRole('listitem').map((item) => item.textContent)
 const cartao = () => screen.queryByText(/^Trazer a/)
 const trazer = () => userEvent.click(botao('Trazer'))
+let voltarLeitura = () => {}
+/** Faz a leitura das metas de um período falhar até `voltarLeitura()`. */
+function falharLeitura(layer: string, period: string) {
+  const real = vi.mocked(listGoals).getMockImplementation()!
+  vi.mocked(listGoals).mockImplementation((db, l, p) => (l === layer && p === period ? Promise.reject(new Error('sem rede')) : real(db, l, p)))
+  voltarLeitura = () => vi.mocked(listGoals).mockImplementation(real)
+}
 const daSemana = (period = ATUAL) => goalBank.goals.filter((g) => g.layer === 'week' && g.period === period)
 
 describe('meta-mãe', () => {
@@ -164,6 +176,16 @@ describe('meta-mãe', () => {
     expect(maes()).toEqual(['Nenhuma', 'Treinar2026'])
   })
 
+  it('mãe escolhida nesta folha que deixa de valer ao trocar a camada também tem aviso', async () => {
+    abrir([doMes('m', 'Ler 2 livros'), doMes('c', 'Capítulos')], { camada: 'mes' })
+    await editar('Capítulos')
+    await userEvent.click(folha().getByRole('radio', { name: 'Semana' }))
+    await abrirMaes()
+    await escolher(/Ler 2 livros/)
+    await userEvent.click(folha().getByRole('radio', { name: 'Mês' }))
+    expect(await folha().findByText(/^“Ler 2 livros” não pode ser a meta-mãe aqui/)).toBeInTheDocument()
+  })
+
   it('meta-mãe apagada em outro aparelho: diz o motivo, e salvar de novo cria sem ligação', async () => {
     abrir([doMes('m', 'Ler 2 livros')])
     await screen.findByText(/^Nenhuma meta/)
@@ -237,7 +259,7 @@ describe('ligadas a esta meta', () => {
     await editar('Ler 2 livros')
     await userEvent.click(folha().getByRole('button', { name: 'Apagar meta' }))
     const pergunta = within(await screen.findByRole('alertdialog'))
-    expect(pergunta.getByText(/As metas ligadas a ela continuam, sem a ligação\./)).toBeInTheDocument()
+    expect(pergunta.getByText(/A meta ligada a ela continua, sem a ligação\./)).toBeInTheDocument()
     await userEvent.click(pergunta.getByRole('button', { name: 'Apagar meta' }))
     await fechou()
     await camada('Semana')
@@ -245,15 +267,82 @@ describe('ligadas a esta meta', () => {
     expect(screen.queryByText(/^Ligada a/)).toBeNull()
   })
 
-  it('se a meta-mãe desce de camada, a ligação que não vale mais some dos dois lados', async () => {
-    abrir([doMes('m', 'Ler 2 livros'), meta('s', 'Ler 100 páginas', { parentId: 'm' })], { camada: 'mes' })
+  it('se a meta-mãe desce de camada, avisa quantas perdem a ligação e desfaz a de cada uma', async () => {
+    abrir([doMes('m', 'Ler 2 livros'), meta('s', 'Ler 100 páginas', { parentId: 'm' }), meta('t', 'Ler 50 páginas', { parentId: 'm' })], { camada: 'mes' })
     await ligadas()
     await editar('Ler 2 livros')
+    await userEvent.click(folha().getByRole('radio', { name: 'Ano' }))
+    expect(folha().queryByText(/perdem a ligação/)).toBeNull()
     await userEvent.click(folha().getByRole('radio', { name: 'Semana' }))
+    expect(folha().getByText('Ao salvar, 2 metas ligadas a esta perdem a ligação.')).toBeInTheDocument()
     await salvar()
     await fechou()
     expect(await screen.findByText('Ler 100 páginas')).toBeInTheDocument()
     expect(screen.queryByText(/^Ligad/)).toBeNull()
+    expect(goalBank.goals.map((g) => g.parentId)).toEqual([null, null, null])
+  })
+
+  it('sem conseguir ler as ligadas, não troca a mãe de camada calado', async () => {
+    abrir([doMes('m', 'Ler 2 livros')], { camada: 'mes', antes: () => vi.mocked(listChildGoals).mockRejectedValue(new Error('sem rede')) })
+    await editar('Ler 2 livros')
+    await userEvent.click(folha().getByRole('radio', { name: 'Semana' }))
+    await salvar()
+    expect(folha().getByText('Não deu para conferir as metas ligadas. Tente de novo.')).toBeInTheDocument()
+    expect(updateGoal).not.toHaveBeenCalled()
+  })
+
+  it('ligação que já estava inválida no banco: a folha da ligada avisa e a desfaz ao salvar', async () => {
+    abrir([meta('m', 'Ler 2 livros'), meta('s', 'Ler 100 páginas', { parentId: 'm' })])
+    await editar('Ler 100 páginas')
+    expect(await folha().findByText('“Ler 2 livros” não pode ser a meta-mãe aqui. Ao salvar, a meta fica sem ligação.')).toBeInTheDocument()
+    await salvar()
+    await fechou()
+    expect(patches()).toEqual([['s', { parentId: null }]])
+  })
+
+  it('mãe criada agora em outro aparelho não é tomada por inválida', async () => {
+    const { queryClient } = abrir([doMes('m', 'Ler 2 livros'), meta('s', 'Ler 100 páginas', { parentId: 'm' })])
+    await screen.findByText('Ligada a: Ler 2 livros')
+    act(() => queryClient.setQueryData(['goals', 'month', '2026-12'], []))
+    await editar('Ler 100 páginas')
+    expect(await folha().findByRole('button', { name: 'Meta-mãe: Ler 2 livros' })).toBeInTheDocument()
+    expect(folha().queryByText(/não pode ser a meta-mãe/)).toBeNull()
+  })
+
+  it('apagar conta só as ligações que valem', async () => {
+    abrir([doMes('m', 'Ler 2 livros'), meta('s', 'Longe', { period: '2026-11-02', parentId: 'm' })], { camada: 'mes' })
+    await editar('Ler 2 livros')
+    await userEvent.click(folha().getByRole('button', { name: 'Apagar meta' }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('“Ler 2 livros” sai da lista e não volta.')
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('ligada')
+  })
+
+  it('marcar um bloco soma na ligada que a mãe lista', async () => {
+    abrir([doMes('m', 'Dezembro forte'), horas({ parentId: 'm' })], { camada: 'mes', weeks: [semana(ATUAL)] })
+    expect(await ligadas()).toEqual(['Estudar0 / 40 h'])
+    await userEvent.click(screen.getByRole('link', { name: 'Agenda' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: /Faculdade/ }))
+    await waitFor(() => expect(updateWeekBlock).toHaveBeenCalled())
+    await userEvent.click(screen.getByRole('link', { name: 'Metas' }))
+    await camada('Mês')
+    expect(await ligadas()).toEqual(['Estudar1 / 40 h'])
+  })
+
+  it('uma semana que não carregou não esconde as outras ligadas, e dá para tentar de novo', async () => {
+    let real: NonNullable<ReturnType<ReturnType<typeof vi.mocked<typeof getStoredWeek>>['getMockImplementation']>>
+    const falhar = () => {
+      real = vi.mocked(getStoredWeek).getMockImplementation()!
+      vi.mocked(getStoredWeek).mockImplementation((db, start) => (start === PASSADA ? Promise.reject(new Error('sem rede')) : real(db, start)))
+    }
+    abrir(
+      [doMes('m', 'Dezembro forte'), horas({ parentId: 'm' }), horas({ id: 'h0', title: 'Projeto', period: PASSADA, parentId: 'm' })],
+      { camada: 'mes', weeks: [feito(PASSADA, 90), feito(ATUAL, 60)], antes: falhar },
+    )
+    await screen.findByText('Não carregou')
+    expect(await ligadas()).toEqual(['ProjetoNão carregouTentar de novo', 'Estudar1 / 40 h'])
+    vi.mocked(getStoredWeek).mockImplementation(real!)
+    await userEvent.click(botao('Tentar de novo: Projeto'))
+    await waitFor(async () => expect(await ligadas()).toEqual(['Projeto1,5 / 40 h', 'Estudar1 / 40 h']))
   })
 })
 
@@ -348,7 +437,7 @@ describe('trazer as pendentes', () => {
       carry = useCarryOver('week', ATUAL)
       return <p>{carry.candidates.length} para trazer</p>
     }
-    renderApp(<Sonda />)
+    renderApp(<Sonda />, { seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }]] })
     await screen.findByText('1 para trazer')
     await act(async () => {
       await Promise.all([carry!.bring(), carry!.bring()])
@@ -365,7 +454,7 @@ describe('trazer as pendentes', () => {
     expect(saveGoal).toHaveBeenCalledTimes(1)
   })
 
-  it('gravou mas a resposta se perdeu, e depois mudou de nome: trazer de novo não passa por cima dela', async () => {
+  it('gravou mas a resposta se perdeu, e depois mudou de nome: não passa por cima dela nem traz outra', async () => {
     abrir([passada('1', 'A')])
     await screen.findByText('Trazer a pendente da semana passada')
     vi.mocked(saveGoal).mockImplementationOnce(async (_db, goal) => {
@@ -374,15 +463,162 @@ describe('trazer as pendentes', () => {
     })
     await trazer()
     expect(await screen.findByText('A2')).toBeInTheDocument()
-    await trazer()
-    await waitFor(() => expect(daSemana().map((g) => [g.title, g.manualProgress])).toEqual([['A2', 4], ['A', 0]]))
+    await waitFor(() => expect(cartao()).toBeNull())
+    expect(daSemana().map((g) => [g.title, g.manualProgress])).toEqual([['A2', 4]])
   })
 
-  it('a cópia que ficou sem os tipos ligados é consertada, sem criar outra', async () => {
-    abrir([horas({ period: PASSADA }), horas({ id: 'x', linkedTypeIds: [] })])
+  it('a cópia que ficou sem os tipos recebe só as ligações: o progresso fica e nada é apagado', async () => {
+    abrir([horas({ period: PASSADA }), horas({ id: 'x', linkedTypeIds: [], manualProgress: 7 })])
+    await screen.findByText('Trazer a pendente da semana passada')
+    vi.mocked(updateGoal).mockRejectedValueOnce(new Error('sem rede'))
+    await trazer()
+    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    expect(daSemana()).toMatchObject([{ id: 'x', manualProgress: 7 }])
+    await trazer()
+    await waitFor(() => expect(daSemana()).toMatchObject([{ id: 'x', linkedTypeIds: ['fac'], manualProgress: 7 }]))
+    expect(patches()).toEqual([['x', { linkedTypeIds: ['fac'] }], ['x', { linkedTypeIds: ['fac'] }]])
+    expect(saveGoal).not.toHaveBeenCalled()
+    expect(deleteGoal).not.toHaveBeenCalled()
+    await waitFor(() => expect(cartao()).toBeNull())
+  })
+
+  it('origem pela metade: vem uma vez, e o cartão não volta nem zera o progresso da cópia', async () => {
+    abrir([horas({ period: PASSADA, linkedTypeIds: [] })])
     await screen.findByText('Trazer a pendente da semana passada')
     await trazer()
-    await waitFor(() => expect(daSemana()).toMatchObject([{ id: 'x', linkedTypeIds: ['fac'] }]))
+    await waitFor(() => expect(daSemana()).toHaveLength(1))
+    expect(await screen.findByText('Estudar')).toBeInTheDocument()
+    expect(cartao()).toBeNull()
+    expect(saveGoal).toHaveBeenCalledTimes(1)
+  })
+
+  it('meta da própria pessoa com o mesmo título, sem contar maiúsculas e espaços, não é tocada nem oferecida', async () => {
+    abrir([horas({ period: PASSADA }), meta('x', ' ESTUDAR ', { manualProgress: 3 }), passada('t', 'Treinos')])
+    await screen.findByText('Trazer a pendente da semana passada')
+    await trazer()
+    await waitFor(() => expect(daSemana()).toHaveLength(2))
+    expect(daSemana()[0]).toMatchObject({ id: 'x', manualProgress: 3, linkedTypeIds: [] })
+    expect(updateGoal).not.toHaveBeenCalled()
+  })
+
+  it('duas pendentes de título igual vêm as duas, mesmo se uma falhar antes', async () => {
+    abrir([passada('1', 'Ler'), passada('2', 'Ler', { target: 9 })])
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    vi.mocked(saveGoal).mockImplementationOnce(vi.mocked(saveGoal).getMockImplementation()!).mockRejectedValueOnce(new Error('sem rede'))
+    await trazer()
+    expect(await screen.findByText('Trazer a pendente da semana passada')).toBeInTheDocument()
+    await trazer()
+    await waitFor(() => expect(daSemana().map((g) => g.target)).toEqual([5, 9]))
+  })
+
+  it('trazida e depois renomeada ou apagada, não é oferecida de novo, nem reabrindo o app', async () => {
+    const primeira = abrir([passada('1', 'A'), passada('2', 'B')])
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    await trazer()
+    await waitFor(() => expect(daSemana()).toHaveLength(2))
+    const depois = [...daSemana(PASSADA), { ...daSemana()[0], title: 'Outro nome' }]
+    primeira.unmount()
+    abrir(depois)
+    expect(await screen.findByText('Outro nome')).toBeInTheDocument()
+    expect(cartao()).toBeNull()
+  })
+
+  it('"Agora não" dispensa as listadas neste aparelho, mesmo sem armazenamento; em outra conta elas aparecem', async () => {
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('cheio')
+    })
+    const antes = [passada('n1', 'A'), passada('n2', 'B')]
+    const primeira = abrir(antes)
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    await userEvent.click(botao('Agora não'))
+    expect(cartao()).toBeNull()
+    expect(saveGoal).not.toHaveBeenCalled()
+    primeira.unmount()
+    const segunda = abrir([...antes, passada('n3', 'C')])
+    expect(await screen.findByText('Trazer a pendente da semana passada')).toBeInTheDocument()
+    act(() => segunda.queryClient.setQueryData(['profile'], { id: 'u2', name: 'Bia', theme: 'system' }))
+    expect(await screen.findByText('Trazer as 3 pendentes da semana passada')).toBeInTheDocument()
+  })
+
+  it('sem conseguir ler o período anterior, diz isso e deixa tentar de novo', async () => {
+    abrir([passada('1', 'A'), meta('2', 'B')], { antes: () => falharLeitura('week', PASSADA) })
+    expect(await screen.findByText(NAO_CARREGOU)).toBeInTheDocument()
+    expect(screen.getByText('B')).toBeInTheDocument()
+    voltarLeitura()
+    await userEvent.click(botao('Tentar de novo'))
+    expect(await screen.findByText('Trazer a pendente da semana passada')).toBeInTheDocument()
+    expect(screen.queryByText(NAO_CARREGOU)).toBeNull()
+  })
+
+  it('se o período aberto também falha, o erro aparece uma vez só', async () => {
+    abrir([passada('1', 'A')], { antes: () => vi.mocked(listGoals).mockRejectedValue(new Error('sem rede')) })
+    expect(await screen.findByText(NAO_CARREGOU)).toBeInTheDocument()
+    await act(async () => {})
+    expect(screen.getAllByText(NAO_CARREGOU)).toHaveLength(1)
+  })
+
+  it('sem conseguir ler as metas-mãe, diz isso', async () => {
+    abrir([meta('2', 'B', { parentId: 'm' }), doMes('m', 'Mãe')], { antes: () => falharLeitura('month', '2026-12') })
+    expect(await screen.findByText(NAO_CARREGOU)).toBeInTheDocument()
+    voltarLeitura()
+    await userEvent.click(botao('Tentar de novo'))
+    expect(await screen.findByText('Ligada a: Mãe')).toBeInTheDocument()
+  })
+
+  it('com dado velho e a releitura falhando, não oferece: mostra o erro', async () => {
+    const { queryClient } = abrir([passada('1', 'A')])
+    await screen.findByText('Trazer a pendente da semana passada')
+    falharLeitura('week', PASSADA)
+    await act(() => queryClient.invalidateQueries({ queryKey: ['goals', 'week', PASSADA] }))
+    expect(await screen.findByText(NAO_CARREGOU)).toBeInTheDocument()
+    expect(cartao()).toBeNull()
+    voltarLeitura()
+    await userEvent.click(botao('Tentar de novo'))
+    expect(await screen.findByText('Trazer a pendente da semana passada')).toBeInTheDocument()
+  })
+
+  it('relê o período anterior antes de copiar: a concluída não vem, e a que mudou vem como está agora', async () => {
+    abrir([passada('1', 'A'), horas({ period: PASSADA, linkedTypeIds: ['fac', 'velho'] })])
+    bank.types = [tipo('fac', 'Faculdade'), tipo('velho', 'Velho')]
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    // Em outro aparelho: concluiu a primeira e apagou um tipo, depois de tirá-lo da segunda.
+    bank.types = [tipo('fac', 'Faculdade')]
+    goalBank.goals = [passada('1', 'A', { manualProgress: 5 }), horas({ period: PASSADA })]
+    await trazer()
+    await waitFor(() => expect(daSemana()).toMatchObject([{ title: 'Estudar', linkedTypeIds: ['fac'] }]))
+    await waitFor(() => expect(cartao()).toBeNull())
+  })
+
+  it('tipo apagado entre reler e gravar: diz o motivo e continua oferecendo', async () => {
+    abrir([horas({ period: PASSADA })])
+    await screen.findByText('Trazer a pendente da semana passada')
+    bank.types = []
+    await trazer()
+    expect(await screen.findByText(new BlockTypeGoneError().message)).toBeInTheDocument()
+    expect(await screen.findByText('Trazer a pendente da semana passada')).toBeInTheDocument()
+    expect(daSemana()).toEqual([])
+  })
+
+  it('trocar de camada enquanto traz: termina o que começou, uma vez só', async () => {
+    abrir([passada('1', 'A'), passada('2', 'B')])
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    const real = vi.mocked(listGoals).getMockImplementation()!
+    let soltar = () => {}
+    const espera = new Promise<void>((resolve) => (soltar = resolve))
+    vi.mocked(listGoals).mockImplementation(async (...args) => {
+      await espera
+      return real(...args)
+    })
+    await trazer()
+    await camada('Mês')
+    await camada('Semana')
+    // A releitura ainda não respondeu: o cartão novo oferece, e o toque não pode duplicar.
+    await screen.findByText('Trazer as 2 pendentes da semana passada')
+    await trazer()
+    await act(async () => soltar())
+    await waitFor(() => expect(daSemana().map((g) => g.title)).toEqual(['A', 'B']))
+    await waitFor(() => expect(cartao()).toBeNull())
+    expect(daSemana()).toHaveLength(2)
   })
 
   it('a ligação com a meta-mãe só vem se ela ainda cobre o período novo', async () => {
