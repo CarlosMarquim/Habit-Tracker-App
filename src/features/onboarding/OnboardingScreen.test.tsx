@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteHabit, listDone, listHabits, saveHabits } from '../../data/habits'
@@ -68,9 +69,21 @@ afterEach(() => {
 })
 
 /** Como abrir o app: cache vazio. Cada teste usa a sua conta, porque a marca também vale na memória. */
-function abrir(userId: string, route = '/') {
+function abrir(userId: string, route: NonNullable<Parameters<typeof renderApp>[1]>['route'] = '/', retry: number | false = false) {
   vi.mocked(getProfile).mockReset().mockResolvedValue({ id: userId, name: null, theme: 'system' })
-  return renderApp(<AppRoutes />, { route, seed: [[['tasks'], []], [['goals', 'week', HOJE], []]] })
+  return renderApp(
+    <>
+      <AppRoutes />
+      <VoltarDoNavegador />
+    </>,
+    { route, retry, seed: [[['tasks'], []], [['goals', 'week', HOJE], []]] },
+  )
+}
+
+/** O botão de voltar do navegador. */
+function VoltarDoNavegador() {
+  const navigate = useNavigate()
+  return <button type="button" onClick={() => void navigate(-1)}>Voltar do navegador</button>
 }
 
 const titulo = (name: string) => screen.findByRole('heading', { level: 1, name })
@@ -126,13 +139,15 @@ describe('para onde a conta vai', () => {
     expect(await titulo('Dia 1 na caverna.')).toBeInTheDocument()
   })
 
-  it('se os hábitos não carregam, mostra o erro com as abas; ao tentar de novo, decide', async () => {
-    const semRede = new Error('sem rede')
-    vi.mocked(listHabits).mockRejectedValueOnce(semRede).mockRejectedValueOnce(semRede) // Hoje, ao abrir, tenta mais uma vez
-    abrir('falhou')
+  it('se os hábitos não carregam, mostra o erro com as abas logo depois das tentativas, sem outra rodada', async () => {
+    vi.mocked(listHabits).mockRejectedValue(new Error('sem rede'))
+    abrir('falhou', '/', 3)
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar.')
     expect(screen.getByRole('navigation')).toBeInTheDocument()
     expect(botao('Ajustes')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(listHabits).toHaveBeenCalledTimes(4) // a primeira e as 3 novas tentativas, uma vez só
+    vi.mocked(listHabits).mockImplementation(async () => banco)
     await tocar('Tentar de novo')
     expect(await titulo('Dia 1 na caverna.')).toBeInTheDocument()
   })
@@ -148,6 +163,23 @@ describe('para onde a conta vai', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar.')
     await tocar('Pular por agora')
     expect(await titulo('Hoje')).toBeInTheDocument()
+  })
+
+  it.each(['/metas', '/tarefas', '/habitos', '/agenda'])('conta nova que abre direto em %s também vai para /comecar', async (route) => {
+    abrir(`direto-${route}`, route)
+    expect(await titulo('Dia 1 na caverna.')).toBeInTheDocument()
+  })
+
+  it('em Ajustes, conta nova continua em Ajustes', async () => {
+    abrir('ajustes', '/ajustes')
+    expect(await titulo('Ajustes')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
+  })
+
+  it('recarregar no meio do primeiro uso recomeça da entrada (as escolhas não existem mais)', async () => {
+    abrir('recarregou', { pathname: '/comecar', state: { step: 'habitos', visit: 'aba-anterior' } })
+    expect(await titulo('Dia 1 na caverna.')).toBeInTheDocument()
   })
 
   it('/comecar direto, com hábitos, vai para Hoje', async () => {
@@ -237,6 +269,21 @@ describe('passo 1: hábitos', () => {
     await waitFor(() => expect(banco.map((h) => h.name)).toEqual(['Treinar']))
   })
 
+  it('o hábito tirado sai do banco mesmo se a releitura ainda não respondeu', async () => {
+    perderResposta()
+    await passo1('releitura-presa')
+    vi.mocked(listHabits).mockReturnValue(new Promise(() => {})) // a releitura depois da falha não responde
+    await tocar('Adicionar Ler')
+    await tocar('Adicionar Treinar')
+    await tocar('Continuar')
+    await waitFor(() => expect(botao('Continuar')).toBeEnabled())
+    expect(banco.map((h) => h.name)).toEqual(['Ler', 'Treinar']) // chegou ao banco, mas o cache não sabe
+    await tocar('Adicionar Ler')
+    await tocar('Continuar')
+    await titulo('Sua rotina base')
+    await waitFor(() => expect(banco.map((h) => h.name)).toEqual(['Treinar']))
+  })
+
   it('dois toques em Continuar gravam uma vez só', async () => {
     let responder!: () => void
     vi.mocked(saveHabits).mockReturnValue(new Promise((resolve) => (responder = resolve)))
@@ -256,6 +303,16 @@ describe('passo 1: hábitos', () => {
 })
 
 describe('passo 2: rotina base', () => {
+  it('voltar no navegador leva ao passo 1 com as escolhas, e continuar de novo não duplica', async () => {
+    await passo2('voltar')
+    await userEvent.click(screen.getByRole('button', { name: 'Voltar do navegador' }))
+    expect(await titulo('Seus primeiros hábitos')).toBeInTheDocument()
+    expect(botao('Adicionar Ler')).toHaveAttribute('aria-pressed', 'true')
+    await tocar('Continuar')
+    await titulo('Sua rotina base')
+    expect(banco.map((h) => h.name)).toEqual(['Ler'])
+  })
+
   it('os hábitos criados no passo 1 não tiram a pessoa do passo 2', async () => {
     const { queryClient } = await passo2('fica')
     await act(() => queryClient.refetchQueries({ queryKey: ['habits'] }))

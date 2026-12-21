@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteBlockType, saveBlockType, updateBlockType } from '../../data/agenda'
 import { bank, bloco, resetBank, tipo } from '../../test/agendaBank'
+import { jaComecou } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 import { CATEGORY_COLORS } from '../../ui/categoryColors'
 
@@ -27,7 +28,7 @@ const AVISO_FALHA = 'Não deu para salvar. Tente de novo.'
 
 function abrir(start: Partial<typeof bank>) {
   resetBank(start)
-  return renderApp(<AppRoutes />, { route: '/agenda/tipos', seed: [[['blockTypes'], bank.types], [['baseBlocks'], bank.base]] })
+  return renderApp(<AppRoutes />, { route: '/agenda/tipos', seed: [jaComecou, [['blockTypes'], bank.types], [['baseBlocks'], bank.base]] })
 }
 
 const botao = (name: string | RegExp) => screen.getByRole('button', { name })

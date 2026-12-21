@@ -5,9 +5,12 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { signOut } from '../../auth/auth'
+import { ensureWeekCopy } from '../../data/agenda'
 import { listHabits } from '../../data/habits'
 import { getProfile, updateProfile } from '../../data/profile'
 import type { Profile } from '../../data/records'
+import { bloco, mockWeeks, resetBank, tipo } from '../../test/agendaBank'
+import { habito, seedHabitos } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
@@ -18,6 +21,26 @@ vi.mock('../../auth/auth', async (original) => ({
 vi.mock('../../data/habits', async (original) => ({
   ...(await original<typeof import('../../data/habits')>()),
   listHabits: vi.fn(),
+}))
+vi.mock('../../data/agenda', async (original) => ({
+  ...(await original<typeof import('../../data/agenda')>()),
+  listBlockTypes: vi.fn(),
+  listBaseBlocks: vi.fn(),
+  listStoredWeeksFrom: vi.fn(),
+  saveBlockType: vi.fn(),
+  updateBlockType: vi.fn(),
+  deleteBlockType: vi.fn(),
+  saveBaseBlock: vi.fn(),
+  updateBaseBlock: vi.fn(),
+  deleteBaseBlock: vi.fn(),
+  deleteUndoneWeek: vi.fn(),
+  getStoredWeek: vi.fn(),
+  ensureWeekCopy: vi.fn(),
+  refillEmptyWeek: vi.fn(),
+  replaceWeek: vi.fn(),
+  saveWeekBlock: vi.fn(),
+  updateWeekBlock: vi.fn(),
+  deleteWeekBlock: vi.fn(),
 }))
 vi.mock('../../data/profile', () => ({ getProfile: vi.fn(), updateProfile: vi.fn() }))
 
@@ -208,6 +231,22 @@ describe('sair da conta', () => {
     expect(pergunta()).toHaveTextContent(VOLTAR)
     await userEvent.click(within(pergunta()).getByRole('button', { name: 'Sair da conta' }))
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('a cópia automática da semana, que a pessoa não pediu, não entra na conta', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 21, 12) })
+    resetBank({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')] })
+    mockWeeks()
+    vi.mocked(ensureWeekCopy).mockReturnValue(new Promise(() => {})) // a cópia nunca termina
+    banco = ana
+    renderApp(<AppRoutes />, {
+      seed: [...seedHabitos([habito('ler', 'Ler', '2026-12-01')], new Map(), '2026-12-21'), [['profile'], ana], [['tasks'], []], [['goals', 'week', '2026-12-21'], []]],
+    })
+    await waitFor(() => expect(ensureWeekCopy).toHaveBeenCalled())
+    await userEvent.click(botao('Ajustes'))
+    await userEvent.click(botao('Sair da conta'))
+    expect(pergunta()).toHaveAccessibleDescription(VOLTAR)
+    vi.useRealTimers()
   })
 
   it('se falhar, avisa e deixa tentar de novo', async () => {

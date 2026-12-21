@@ -14,7 +14,12 @@ export interface OptimisticSpec<V> {
   keys: QueryKey[]
   /** Erro que a própria tela explica: desfaz do mesmo jeito, mas sem o aviso geral. */
   explained?: (error: unknown) => boolean
+  /** Feita pelo app, sem a pessoa pedir: não conta como mudança dela que falta salvar. */
+  background?: boolean
 }
+
+/** Só as gravações que a pessoa fez. */
+export const madeByPerson = (mutation: { options: { meta?: Record<string, unknown> } }) => !mutation.options.meta?.background
 
 /** Gravações de um escopo, da primeira até não sobrar nenhuma pendente. */
 interface Queue {
@@ -47,7 +52,7 @@ function rebuild(qc: QueryClient, { baseline, writes }: Queue): void {
  * Gravação que aparece na tela antes de o banco responder. Os avisos ficam nas opções do useMutation
  * (e não no mutate) porque precisam rodar mesmo se o componente já saiu da tela.
  */
-export function useOptimistic<V>({ scope, mutate, apply, keys, explained }: OptimisticSpec<V>): {
+export function useOptimistic<V>({ scope, mutate, apply, keys, explained, background = false }: OptimisticSpec<V>): {
   run(vars: V): void
   runAsync(vars: V): Promise<void>
   pending: boolean
@@ -61,6 +66,7 @@ export function useOptimistic<V>({ scope, mutate, apply, keys, explained }: Opti
 
   const mutation = useMutation({
     mutationKey,
+    meta: { background },
     scope: { id: scope },
     mutationFn: mutate,
     onMutate: (vars) => {

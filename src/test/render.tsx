@@ -19,10 +19,11 @@ import { ToastProvider } from '../app/ToastProvider'
  */
 export function renderApp(
   ui: ReactElement,
-  { route = '/', seed = [] }: { route?: string; seed?: [QueryKey, unknown][] } = {},
+  { route = '/', seed = [], retry = false }: { route?: string | { pathname: string; state: unknown }; seed?: [QueryKey, unknown][]; retry?: number | false } = {},
 ): RenderResult & { queryClient: QueryClient } {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: Infinity, gcTime: Infinity } },
+    // `retry`: como no app, mas sem esperar entre as tentativas
+    defaultOptions: { queries: { retry, retryDelay: 1, staleTime: Infinity, gcTime: Infinity } },
   })
   for (const [key, data] of seed) queryClient.setQueryData(key, data)
   const result = render(ui, {

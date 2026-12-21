@@ -24,7 +24,8 @@ export function useHabits(): {
   today: CalendarDate
 } {
   const today = useToday()
-  const habitsResult = useQuery(habitsQuery(supabase))
+  // A entrada do app já tentou: com erro, a tela mostra "Tentar de novo" na hora, sem outra rodada.
+  const habitsResult = useQuery({ ...habitsQuery(supabase), retryOnMount: false })
   const habits = habitsResult.data ?? NO_HABITS
   const first = firstDay(habits)
   const doneResult = useQuery({

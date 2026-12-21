@@ -126,6 +126,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     apply: (queryClient, vars) => changeWeek(queryClient, vars, (list) => list),
     keys: COPY_KEYS,
     explained: () => true, // a pessoa não pediu nada, e a rotina continua na tela
+    background: true,
   })
 
   const change = useOptimistic<OfWeek & { change: BlockChange }>({

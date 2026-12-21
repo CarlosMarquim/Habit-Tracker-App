@@ -15,6 +15,12 @@ export function feitos(from: CalendarDate, to: CalendarDate, ids: string[], outr
   return dias
 }
 
+/**
+ * Alguém que já usa o app: tem um hábito, arquivado (Hoje continua vazio). Sem hábitos e sem a marca, as
+ * abas levam ao primeiro uso.
+ */
+export const jaComecou: [QueryKey, unknown] = [['habits'], [habito('antigo', 'Antigo', '2026-01-05', { periods: [{ start: '2026-01-05', end: '2026-01-10' }] })]]
+
 /** O cache como as consultas de hábitos o deixariam. */
 export function seedHabitos(habits: HabitRecord[], done: DoneIndex, today: CalendarDate): [QueryKey, unknown][] {
   const first = firstDay(habits)

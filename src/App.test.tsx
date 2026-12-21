@@ -40,7 +40,7 @@ it('sem sessão mostra o login', () => {
 
 it('com sessão mostra a área do endereço', () => {
   vi.mocked(useSession).mockReturnValue(logado)
-  renderApp(<App />, { route: '/metas' })
+  renderApp(<App />, { route: '/metas', seed })
   expect(screen.getByRole('heading', { level: 1, name: 'Metas' })).toBeInTheDocument()
 })
 

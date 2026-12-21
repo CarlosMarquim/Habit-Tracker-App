@@ -1,5 +1,5 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query'
-import { Navigate, Outlet, useMatch } from 'react-router'
+import { Navigate, Outlet } from 'react-router'
 import { QueryBoundary } from '../../app/QueryBoundary'
 import { habitsQuery, profileQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
@@ -10,16 +10,14 @@ import { hasStarted } from './started'
 const awaiting = (query: UseQueryResult) => query.isPending && query.errorUpdateCount === 0 && query.fetchStatus !== 'paused'
 
 /**
- * Na entrada (Hoje), manda para o primeiro uso a conta sem hábitos e sem a marca. Enquanto não sabe, não
- * mostra nem Hoje nem as abas. Se os hábitos não carregam, deixa passar: Hoje mostra o erro e as abas.
+ * Em qualquer aba (Ajustes fica de fora), manda para o primeiro uso a conta sem hábitos e sem a marca.
+ * Enquanto não sabe, não mostra nem a aba nem a barra. Se os hábitos não carregam, deixa passar: a tela
+ * mostra o erro com "Tentar de novo", e as abas continuam lá.
  */
 export function StartGate() {
-  const inToday = useMatch('/') !== null
-  // Lidos em qualquer aba, para a resposta já estar pronta ao tocar em Hoje.
   const habits = useQuery(habitsQuery(supabase))
   const profile = useQuery(profileQuery(supabase))
 
-  if (!inToday) return <Outlet />
   if (awaiting(habits)) return <Waiting query={habits} />
   if (habits.data === undefined || habits.data.length > 0) return <Outlet />
   if (awaiting(profile)) return <Waiting query={profile} />

@@ -2,6 +2,7 @@ import { useIsMutating } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { madeByPerson } from '../../app/useOptimistic'
 import { useToast } from '../../app/useToast'
 import { signOut } from '../../auth/auth'
 import type { Theme } from '../../data/records'
@@ -82,7 +83,7 @@ function signOutText(unsaved: number): string {
 
 function SignOut() {
   const toast = useToast()
-  const unsaved = useIsMutating()
+  const unsaved = useIsMutating({ predicate: madeByPerson })
   const [asking, setAsking] = useState(false)
   const [leaving, setLeaving] = useState(false)
 

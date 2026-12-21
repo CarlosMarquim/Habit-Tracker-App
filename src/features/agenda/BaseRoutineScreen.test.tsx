@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteBaseBlock, deleteUndoneWeek, saveBaseBlock, saveBlockType, updateBaseBlock } from '../../data/agenda'
 import { bank, bloco, resetBank, semana, tipo } from '../../test/agendaBank'
+import { jaComecou } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
@@ -45,7 +46,7 @@ function abrir(start: Partial<typeof bank> = { types: [tipo('fac', 'Faculdade')]
 function reabrir(user = 'u1') {
   return renderApp(<AppRoutes />, {
     route: '/agenda/rotina',
-    seed: [[['profile'], { id: user, name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks], ...AGENDA],
+    seed: [jaComecou, [['profile'], { id: user, name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base], [['weeksFrom', HOJE], bank.weeks], ...AGENDA],
   })
 }
 
@@ -467,7 +468,7 @@ describe('aviso de rotina mudada', () => {
 
 it('da Agenda se chega à rotina base, e dela aos tipos', async () => {
   resetBank()
-  renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], []], [['baseBlocks'], []], ...AGENDA] })
+  renderApp(<AppRoutes />, { route: '/agenda', seed: [jaComecou, [['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], []], [['baseBlocks'], []], ...AGENDA] })
   await userEvent.click(botao('Montar rotina base'))
   expect(screen.getByRole('heading', { level: 1, name: 'Rotina base' })).toBeInTheDocument()
   await userEvent.click(await screen.findByRole('button', { name: 'Tipos de bloco' }))

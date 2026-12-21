@@ -1,27 +1,17 @@
-import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import { habitsQuery } from '../../data/queries'
-import { supabase } from '../../data/supabase'
 import { newId } from '../../lib/id'
+import type { Choices } from './useChoices'
 import { Button } from '../../ui/Button'
 import { cx } from '../../ui/classes'
 import { Icon } from '../../ui/Icon'
 import { ListRow } from '../../ui/ListRow'
 import { HabitSheet } from '../habits/HabitSheet'
-import { HABIT_SUGGESTIONS, useHabitActions, type HabitSuggestion } from '../habits/useHabitActions'
+import { useHabitActions } from '../habits/useHabitActions'
 import { StepHeader } from './StepHeader'
 
-/** O id já nasce com a opção: gravar de novo depois de uma resposta perdida não cria o hábito outra vez. */
-interface Choice extends HabitSuggestion {
-  id: string
-  chosen: boolean
-}
-
 /** Passo 1: escolher os primeiros hábitos, gravados todos juntos em "Continuar". */
-export function HabitsStep({ onDone }: { onDone: () => void }) {
+export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: { choices: Choices; onDone: () => void }) {
   const { create, remove } = useHabitActions()
-  const stored = useQuery(habitsQuery(supabase)).data ?? []
-  const [choices, setChoices] = useState<Choice[]>(() => HABIT_SUGGESTIONS.map((item) => ({ ...item, id: newId(), chosen: false })))
   const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
   // `saving` só muda no próximo desenho; a trava vale já no mesmo toque.
@@ -32,10 +22,11 @@ export function HabitsStep({ onDone }: { onDone: () => void }) {
     if (busy.current) return
     busy.current = true
     setSaving(true)
-    // Se a tentativa anterior chegou ao banco e a pessoa mudou de ideia, o que ela tirou sai de lá também.
-    for (const habit of stored) {
-      if (choices.some((choice) => choice.id === habit.id && !choice.chosen)) remove(habit)
+    // Uma tentativa anterior pode ter chegado ao banco sem resposta: o que a pessoa tirou sai de lá também.
+    for (const choice of choices) {
+      if (!choice.chosen && sent.current.delete(choice.id)) remove(choice)
     }
+    for (const choice of chosen) sent.current.add(choice.id)
     const saved = await create(chosen)
     busy.current = false
     setSaving(false)

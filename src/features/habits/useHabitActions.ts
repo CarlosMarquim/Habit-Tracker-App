@@ -46,7 +46,7 @@ export interface HabitActions {
   archive(habit: HabitRecord): void
   unarchive(habit: HabitRecord): void
   /** Só no dia da criação; quem decide isso é `canDeleteHabit`. */
-  remove(habit: HabitRecord): void
+  remove(habit: Pick<HabitRecord, 'id'>): void
   /** Os ativos na ordem nova; os outros ficam depois, como estão. Grava só as posições. */
   reorder(activeIds: string[]): void
 }

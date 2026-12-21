@@ -8,6 +8,7 @@ import { listTasks, updateTask } from '../../data/tasks'
 import { materializeWeek, type StoredWeek, type WeekBlock } from '../../domain/agenda'
 import type { Task } from '../../domain/tasks'
 import { bank, bloco, guardada, mockWeeks, resetBank, tipo } from '../../test/agendaBank'
+import { jaComecou } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
@@ -79,7 +80,7 @@ function abrir(start: Partial<typeof bank> = {}) {
 function reabrir() {
   return renderApp(<AppRoutes />, {
     route: '/agenda',
-    seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base]],
+    seed: [jaComecou, [['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], bank.types], [['baseBlocks'], bank.base]],
   })
 }
 
@@ -105,7 +106,7 @@ describe('cópia da semana', () => {
   it('abrir a semana atual cria a cópia uma vez, com a rotina que está no banco', async () => {
     resetBank({ types, base: [...base, bloco('nova', 'fac', { weekday: 1 })] }) // mudou em outro aparelho
     mockWeeks()
-    renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
+    renderApp(<AppRoutes />, { route: '/agenda', seed: [jaComecou, [['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
     await waitFor(() => expect(guardada(ATUAL)?.blocks).toHaveLength(4))
     expect(await within(await dia('Segunda, 21')).findByText('Faculdade')).toBeInTheDocument()
     expect(ensureWeekCopy).toHaveBeenCalledTimes(1)
@@ -114,7 +115,7 @@ describe('cópia da semana', () => {
   it('rotina esvaziada em outro aparelho: tenta copiar uma vez só e passa a mostrar o convite', async () => {
     resetBank({ types })
     mockWeeks()
-    renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
+    renderApp(<AppRoutes />, { route: '/agenda', seed: [jaComecou, [['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
     expect(await screen.findByRole('button', { name: 'Montar rotina base' })).toBeInTheDocument()
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
     expect(ensureWeekCopy).toHaveBeenCalledTimes(1)

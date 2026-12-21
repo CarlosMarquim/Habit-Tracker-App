@@ -2,7 +2,7 @@ import { vi } from 'vitest'
 import { BlockTypeGoneError } from '../data/agenda'
 import * as goals from '../data/goals'
 import { canBeChildOf, type Goal } from '../domain/goals'
-import { setFlag } from '../lib/storage'
+import { markStarted } from '../features/onboarding/started'
 import { bank } from './agendaBank'
 
 /**
@@ -14,7 +14,9 @@ export const goalBank: { goals: Goal[] } = { goals: [] }
 
 export function mockGoals(start: Goal[] = []) {
   goalBank.goals = start
-  setFlag('comecou:u1') // sem hábitos e sem a marca, abrir Hoje levaria ao primeiro uso
+  // As contas dos testes já passaram pelo primeiro uso: sem hábitos e sem a marca, as abas levariam a ele.
+  markStarted('u1')
+  markStarted('u2')
   const needTypes = (ids: string[] = []) => {
     if (ids.some((id) => !bank.types.some((type) => type.id === id))) throw new BlockTypeGoneError()
   }
