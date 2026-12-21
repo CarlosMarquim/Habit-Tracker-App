@@ -114,11 +114,12 @@ body {
   max-height: 100%;
 }
 
-.app-login {
+/* Telas sem abas nem menu: login e primeiro uso */
+.app-solo {
   position: relative;
   min-height: 100dvh;
 }
-.app-login__column {
+.app-solo__column {
   position: relative;
   max-width: 390px;
   margin: 0 auto;

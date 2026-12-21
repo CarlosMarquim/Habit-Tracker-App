@@ -88,9 +88,9 @@ export function LoginScreen() {
   }
 
   return (
-    <main className="lm-root app-login">
+    <main className="lm-root app-solo">
       <AmbientLight state="pendente" />
-      <div className="app-login__column">
+      <div className="app-solo__column">
         <header className="flex flex-col items-center gap-3.5 pt-10 pb-4 text-center">
           <Flame size={64} />
           <h1 className="text-large-title font-bold">Lume</h1>

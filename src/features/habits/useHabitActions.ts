@@ -33,9 +33,14 @@ function inOrder(habits: HabitRecord[]): HabitRecord[] {
   return [...habits].sort((a, b) => a.position - b.position || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
+/** Com `id`, gravar de novo depois de uma resposta perdida não cria outro hábito. */
+export interface NewHabit extends HabitSuggestion {
+  id?: string
+}
+
 export interface HabitActions {
   /** Cria no fim da ordem, começando hoje. `false`: não gravou (o aviso já apareceu e o hábito some de novo). */
-  create(items: HabitSuggestion[]): Promise<boolean>
+  create(items: NewHabit[]): Promise<boolean>
   /** Muda só os campos de `patch`. `false`: não gravou. */
   update(id: string, patch: HabitPatch): Promise<boolean>
   archive(habit: HabitRecord): void
@@ -115,7 +120,7 @@ export function useHabitActions(): HabitActions {
     create(items) {
       const last = habits.reduce((max, habit) => Math.max(max, habit.position), 0)
       const records: HabitRecord[] = items.map((item, i) => ({
-        id: newId(),
+        id: item.id ?? newId(),
         name: item.name,
         icon: item.icon,
         color: 'accent',

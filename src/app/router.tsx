@@ -1,78 +1,40 @@
-import { Navigate, Route, Routes, useNavigate } from 'react-router'
-import { signOut } from '../auth/auth'
-import { supabase } from '../data/supabase'
+import { Navigate, Route, Routes } from 'react-router'
 import { AgendaScreen } from '../features/agenda/AgendaScreen'
 import { BaseRoutineScreen } from '../features/agenda/BaseRoutineScreen'
 import { BlockTypesScreen } from '../features/agenda/BlockTypesScreen'
 import { GoalsScreen } from '../features/goals/GoalsScreen'
 import { HabitsScreen } from '../features/habits/HabitsScreen'
+import { OnboardingScreen } from '../features/onboarding/OnboardingScreen'
+import { StartGate } from '../features/onboarding/StartGate'
+import { SettingsScreen } from '../features/settings/SettingsScreen'
+import { ThemeSync } from '../features/settings/ThemeSync'
 import { AddTaskProvider } from '../features/tasks/AddTaskProvider'
 import { TasksScreen } from '../features/tasks/TasksScreen'
 import { TodayScreen } from '../features/today/TodayScreen'
-import { EmptyState } from '../ui/EmptyState'
-import type { IconName } from '../ui/Icon'
-import { ScreenHeader } from '../ui/ScreenHeader'
 import { Shell } from './Shell'
-import { useToast } from './useToast'
 
 export function AppRoutes() {
   return (
     <AddTaskProvider>
+      <ThemeSync />
       <Routes>
-        <Route element={<Shell />}>
-          <Route index element={<TodayScreen />} />
-          <Route path="tarefas" element={<TasksScreen />} />
-          <Route path="habitos" element={<HabitsScreen />} />
-          <Route path="agenda" element={<AgendaScreen />} />
-          <Route path="agenda/rotina" element={<BaseRoutineScreen />} />
-          <Route path="agenda/tipos" element={<BlockTypesScreen />} />
-          <Route path="metas" element={<GoalsScreen />} />
+        <Route element={<StartGate />}>
+          <Route element={<Shell />}>
+            <Route index element={<TodayScreen />} />
+            <Route path="tarefas" element={<TasksScreen />} />
+            <Route path="habitos" element={<HabitsScreen />} />
+            <Route path="agenda" element={<AgendaScreen />} />
+            <Route path="agenda/rotina" element={<BaseRoutineScreen />} />
+            <Route path="agenda/tipos" element={<BlockTypesScreen />} />
+            <Route path="metas" element={<GoalsScreen />} />
+          </Route>
         </Route>
         <Route element={<Shell tabBar={false} />}>
-          <Route path="ajustes" element={<SettingsPlaceholder />} />
-          <Route path="comecar" element={<Placeholder title="Começar" icon="fogo" text="Seus primeiros passos vão aparecer aqui." backTo="/" />} />
+          <Route path="ajustes" element={<SettingsScreen />} />
         </Route>
+        <Route path="comecar" element={<OnboardingScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </AddTaskProvider>
-  )
-}
-
-/* Telas provisórias: cada área troca a sua nas próximas tarefas do plano 4. */
-
-interface PlaceholderProps {
-  title: string
-  icon: IconName
-  text: string
-  backTo?: string
-}
-
-function Placeholder({ title, icon, text, backTo }: PlaceholderProps) {
-  const navigate = useNavigate()
-  return (
-    <>
-      <ScreenHeader title={title} onBack={backTo ? () => void navigate(backTo) : undefined} />
-      <EmptyState icon={icon} text={text} />
-    </>
-  )
-}
-
-function SettingsPlaceholder() {
-  const navigate = useNavigate()
-  const toast = useToast()
-
-  async function handleSignOut() {
-    try {
-      await signOut(supabase)
-    } catch {
-      toast.show({ message: 'Não foi possível sair. Tente de novo.', icon: 'fechar' })
-    }
-  }
-
-  return (
-    <>
-      <ScreenHeader title="Ajustes" onBack={() => void navigate('/')} />
-      <EmptyState icon="ajustes" text="Seus ajustes vão aparecer aqui." actionLabel="Sair" onAction={() => void handleSignOut()} />
-    </>
   )
 }

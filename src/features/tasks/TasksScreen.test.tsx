@@ -448,6 +448,7 @@ describe('em Hoje', () => {
   })
 
   it('sem hábitos, as tarefas urgentes aparecem junto do convite', () => {
+    localStorage.setItem('comecou:u1', '1') // já passou pelo primeiro uso
     abrir(uma, '/', [])
     expect(botao('Criar hábito')).toBeInTheDocument()
     expect(screen.getByText('Lista 4')).toBeInTheDocument()

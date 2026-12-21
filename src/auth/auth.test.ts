@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { isValidEmail, normalizeCode } from './auth'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { describe, expect, it, vi } from 'vitest'
+import { isValidEmail, normalizeCode, signOut } from './auth'
 
 describe('isValidEmail', () => {
   it('aceita um e-mail normal', () => {
@@ -19,5 +20,13 @@ describe('normalizeCode', () => {
   })
   it('recusa código com letras', () => {
     expect(normalizeCode('12a456')).toBeNull()
+  })
+})
+
+describe('signOut', () => {
+  it('sai só deste aparelho, o que funciona mesmo sem internet', async () => {
+    const sair = vi.fn(async () => ({ error: null }))
+    await signOut({ auth: { signOut: sair } } as unknown as SupabaseClient)
+    expect(sair).toHaveBeenCalledWith({ scope: 'local' })
   })
 })

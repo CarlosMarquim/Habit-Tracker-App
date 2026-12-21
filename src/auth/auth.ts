@@ -34,7 +34,8 @@ export async function signInWithGoogle(db: SupabaseClient): Promise<void> {
   if (error) throw error
 }
 
+/** Sai só deste aparelho: os outros continuam na conta, e não depende da internet. */
 export async function signOut(db: SupabaseClient): Promise<void> {
-  const { error } = await db.auth.signOut()
+  const { error } = await db.auth.signOut({ scope: 'local' })
   if (error) throw error
 }

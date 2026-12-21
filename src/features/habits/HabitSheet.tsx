@@ -10,23 +10,25 @@ import type { IconName } from '../../ui/Icon'
 import { IconPicker } from '../../ui/IconPicker'
 import { Sheet } from '../../ui/Sheet'
 import { TextField } from '../../ui/TextField'
-import { useHabitActions } from './useHabitActions'
+import { useHabitActions, type HabitSuggestion } from './useHabitActions'
 
 export interface HabitSheetProps {
   open: boolean
   /** O hábito que está sendo editado; sem ele, a folha cria um novo. */
   habit: HabitRecord | null
+  /** Recebe o hábito novo no lugar do banco (primeiro uso). `false`: não deu, a folha fica aberta. */
+  onCreate?: (item: HabitSuggestion) => Promise<boolean>
   onClose: () => void
 }
 
 const NAME_MAX = 60
 
 /** Folha de criar e de editar hábito (HabitoCriar, HabitoEditar, HabitoEditarHoje, HabitoApagar). */
-export function HabitSheet({ open, habit, onClose }: HabitSheetProps) {
-  return open ? <HabitForm key={habit?.id ?? 'novo'} habit={habit} onClose={onClose} /> : null
+export function HabitSheet({ open, habit, onCreate, onClose }: HabitSheetProps) {
+  return open ? <HabitForm key={habit?.id ?? 'novo'} habit={habit} onCreate={onCreate} onClose={onClose} /> : null
 }
 
-function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () => void }) {
+function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) {
   const formId = useId()
   const today = useToday()
   const { create, update, archive, remove } = useHabitActions()
@@ -67,7 +69,8 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
       }
       write = update(habit.id, patch)
     } else {
-      write = create([{ name: trimmed, icon, targetText }])
+      const item = { name: trimmed, icon, targetText }
+      write = onCreate ? onCreate(item) : create([item])
     }
     busy.current = true
     setSaving(true)
