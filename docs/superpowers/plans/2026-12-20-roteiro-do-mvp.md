@@ -69,9 +69,12 @@ O plano 4 terminou com as telas prontas e testadas, mas sem prometer nada sem in
 **Banco**
 
 - **Regra no banco contra duplicadas:** se dois aparelhos trouxerem as metas pendentes no mesmo instante, a mesma meta pode ser copiada duas vezes. Uma regra no banco (migração, com autorização do criador) impede isso. O mesmo vale para dois aparelhos criando os primeiros hábitos juntos.
+- **Blocos duplicados na Agenda:** dois aparelhos usando "Repetir semana passada" no mesmo instante podem duplicar os blocos da semana.
+- **Bloco duplicado depois de uma resposta perdida:** se o banco gravou o bloco mas a resposta não chegou, tentar de novo pode criar outro igual (vale para a Agenda e para a rotina do primeiro uso).
 
 **Pequenos ajustes anotados nas revisões**
 
 - Se a leitura da sessão guardada falhar (rede ruim), hoje a tela fica vazia e depois cai no login; mostrar um aviso.
 - Avisar com clareza quando não há internet, em vez de só "Não deu para salvar" (vale para hábitos e para todas as gravações).
 - A entrada do app sem internet fica parada no esqueleto de carregamento.
+- No primeiro uso sem internet, tirar um hábito já enviado pode repetir o aviso de "Não deu para salvar" a cada tentativa de apagar.

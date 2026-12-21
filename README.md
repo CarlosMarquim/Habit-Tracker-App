@@ -134,7 +134,9 @@ npm run build             # confere os tipos e gera a versão de produção
 
 **Abrir no celular:** com o `-- --host`, o terminal mostra também um endereço "Network" (algo como `http://192.168.0.10:5173`). Abra esse endereço no navegador do celular, ligado no mesmo Wi-Fi do computador.
 
-**Testes de ponta a ponta (`npm run test:e2e`):** usam o Playwright. Na primeira vez, rode `npx playwright install chromium` para baixar o navegador dos testes. Se o `npm run dev` já estiver rodando, eles usam esse mesmo servidor; senão, ligam um sozinhos. Cada teste cria um usuário `teste-…@example.com` no banco e o apaga no fim, mesmo quando o teste falha.
+**Testes de ponta a ponta (`npm run test:e2e`):** usam o Playwright. Na primeira vez, rode `npx playwright install chromium` para baixar o navegador dos testes. Se o `npm run dev` já estiver rodando, eles usam esse mesmo servidor; senão, ligam um sozinho. Cada teste cria um usuário `teste-…@example.com` no banco e o apaga no fim, mesmo quando o teste falha.
+
+**Conferir que não sobrou usuário de teste:** no painel do Supabase, abra *Authentication → Users* e busque por `teste-`. A lista deve vir vazia. Se aparecer algum (por exemplo, depois de interromper os testes no meio), anote e confira antes de apagar qualquer coisa: só os `teste-…@example.com` são de teste.
 
 O app já tem todas as telas: Hoje, Tarefas, Hábitos (com a grade do mês), Agenda, Metas, Ajustes e o primeiro uso, nos temas claro e escuro, no celular e no computador (a partir de 1024 px de largura, com menu lateral e Hoje em colunas). Instalar no celular e usar sem internet chegam no plano 5 (veja o [roteiro](docs/superpowers/plans/2026-12-20-roteiro-do-mvp.md)).
 

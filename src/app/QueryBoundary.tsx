@@ -1,6 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { EmptyState } from '../ui/EmptyState'
+import { failedQueries, waitingQueries } from './queryState'
 
 const SKELETON_DELAY_MS = 150
 
@@ -16,7 +17,7 @@ export interface QueryBoundaryProps {
  * ser montado com o dado dela ainda `undefined`.
  */
 export function QueryBoundary({ queries, skeleton, children }: QueryBoundaryProps): ReactNode {
-  const failed = queries.filter((q) => q.isError && q.data === undefined)
+  const failed = failedQueries(queries)
   if (failed.length > 0) {
     return (
       <div role="alert">
@@ -29,7 +30,7 @@ export function QueryBoundary({ queries, skeleton, children }: QueryBoundaryProp
       </div>
     )
   }
-  if (queries.some((q) => q.isPending && q.isEnabled)) return <Delayed>{skeleton}</Delayed>
+  if (waitingQueries(queries)) return <Delayed>{skeleton}</Delayed>
   return children
 }
 

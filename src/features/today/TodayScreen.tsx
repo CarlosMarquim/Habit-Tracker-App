@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { queriesReady } from '../../app/queryState'
 import { useMediaQuery } from '../../app/useMediaQuery'
 import { useToday } from '../../app/useToday'
 import { profileQuery } from '../../data/queries'
@@ -64,7 +65,8 @@ export function TodayScreen() {
   }
 
   // Tela Desktop: o fogo e as metas à esquerda; hábitos, rotina e tarefas ao lado (em três colunas, se couber).
-  const ready = queries.every((q) => !(q.isError && q.data === undefined) && !(q.isPending && q.isEnabled))
+  // As outras colunas aparecem quando a primeira sai da espera; o erro e o esqueleto ficam só nela.
+  const ready = queriesReady(queries)
   return (
     <div className="today-cols">
       <div className="today-col">

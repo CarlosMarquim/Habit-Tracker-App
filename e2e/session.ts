@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import type { TestUser } from '../src/data/integration-helpers.ts'
+import { startedKey } from '../src/features/onboarding/startedKey.ts'
 
 /** A chave em que o supabase-js guarda a sessão: `sb-<projeto>-auth-token`, o projeto vem do endereço. */
 function storageKey(): string {
@@ -26,5 +27,5 @@ export async function openAs(page: Page, user: TestUser): Promise<void> {
 
 /** Marca a conta como já passada pelo primeiro uso, como o app faz ao chegar no passo da rotina. */
 export async function skipFirstUse(page: Page, user: TestUser): Promise<void> {
-  await page.addInitScript((key) => window.localStorage.setItem(key, '1'), `comecou:${user.id}`)
+  await page.addInitScript((key) => window.localStorage.setItem(key, '1'), startedKey(user.id))
 }
