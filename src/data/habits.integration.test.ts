@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { archiveHabit } from '../domain/habits'
-import { deleteHabit, listDone, listHabits, saveHabit, setHabitDone } from './habits'
+import { deleteHabit, listDone, listHabits, saveHabit, saveHabits, setHabitDone } from './habits'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 import type { HabitRecord } from './records'
 
@@ -19,13 +19,15 @@ function makeHabit(overrides: Partial<HabitRecord> = {}): HabitRecord {
 
 describe('hábitos (banco real)', () => {
   let a: TestUser
+  let b: TestUser
 
   beforeAll(async () => {
     a = await createTestUser()
+    b = await createTestUser()
   })
 
   afterAll(async () => {
-    await deleteTestUsers(a)
+    await deleteTestUsers(a, b)
   })
 
   it('salva, lista na ordem e edita um hábito', async () => {
@@ -120,5 +122,28 @@ describe('hábitos (banco real)', () => {
     expect(done.get(days[349])?.size).toBe(3)
 
     for (const h of habits) await deleteHabit(a.db, h.id)
+  })
+
+  it('saveHabits grava a nova ordem de uma vez e outro usuário não consegue alterá-la', async () => {
+    const um = makeHabit({ name: 'Um', position: 1 })
+    const dois = makeHabit({ name: 'Dois', position: 2 })
+    const tres = makeHabit({ name: 'Três', position: 3 })
+    await saveHabits(a.db, [um, dois, tres])
+    expect((await listHabits(a.db)).map((h) => h.name)).toEqual(['Um', 'Dois', 'Três'])
+
+    await saveHabits(a.db, [
+      { ...tres, position: 1 },
+      { ...um, position: 2 },
+      { ...dois, position: 3 },
+    ])
+    expect((await listHabits(a.db)).map((h) => h.name)).toEqual(['Três', 'Um', 'Dois'])
+
+    // O outro usuário tenta trocar a ordem (e o nome) dos hábitos de A: o banco recusa ou ignora.
+    await saveHabits(b.db, [{ ...um, name: 'Invadido', position: 9 }]).catch(() => {})
+    const depois = await listHabits(a.db)
+    expect(depois.map((h) => [h.name, h.position])).toEqual([['Três', 1], ['Um', 2], ['Dois', 3]])
+    expect(await listHabits(b.db)).toEqual([])
+
+    for (const h of [um, dois, tres]) await deleteHabit(a.db, h.id)
   })
 })

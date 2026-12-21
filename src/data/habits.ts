@@ -20,6 +20,13 @@ export async function saveHabit(db: SupabaseClient, habit: HabitRecord): Promise
   if (error) throw error
 }
 
+/** Vários hábitos de uma vez, num upsert só: criar vários ou gravar a ordem nova ou é tudo ou nada. */
+export async function saveHabits(db: SupabaseClient, habits: HabitRecord[]): Promise<void> {
+  if (habits.length === 0) return
+  const { error } = await db.from('habits').upsert(habits.map(habitToRow))
+  if (error) throw error
+}
+
 export async function deleteHabit(db: SupabaseClient, id: string): Promise<void> {
   const { error } = await db.from('habits').delete().eq('id', id)
   if (error) throw error
