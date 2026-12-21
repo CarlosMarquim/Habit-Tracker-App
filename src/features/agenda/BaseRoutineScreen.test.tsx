@@ -138,7 +138,20 @@ describe('rotina base', () => {
     expect(within(dia('Sexta')).getByText('Faculdade')).toBeInTheDocument()
   })
 
-  it('reaberta durante uma edição que falha, salvar grava o que está na folha', async () => {
+  it('com a folha aberta, o que não foi mexido acompanha outro aparelho, e só o dia é gravado', async () => {
+    const { queryClient } = abrir({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac', { detail: 'Cálculo' })] })
+    await userEvent.click(botao(/^Editar Faculdade/))
+    bank.base = [bloco('a', 'fac', { detail: 'Prova' })]
+    act(() => void queryClient.setQueryData(['baseBlocks'], bank.base))
+    await waitFor(() => expect(screen.getByLabelText('Detalhe')).toHaveValue('Prova'))
+    await userEvent.click(botao('Sex'))
+    await userEvent.click(botao('Salvar'))
+    await waitFor(() => expect(folha('Editar bloco')).toBeNull())
+    expect(bank.base).toMatchObject([{ weekday: 5, detail: 'Prova' }])
+    expect(vi.mocked(updateBaseBlock).mock.calls.map(([, ...args]) => args)).toEqual([['a', { weekday: 5 }]])
+  })
+
+  it('reaberta durante uma edição que falha, a folha volta a mostrar o que está guardado', async () => {
     abrir({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')] })
     let falhar = () => {}
     vi.mocked(updateBaseBlock).mockReturnValueOnce(new Promise<void>((_, reject) => (falhar = () => reject(new Error('sem rede')))))
@@ -149,7 +162,10 @@ describe('rotina base', () => {
     expect(botao('Sex')).toBeDisabled() // o que mudasse agora se perderia ao fechar
     await userEvent.click(botao('Cancelar'))
     await userEvent.click(botao(/^Editar Faculdade/)) // já aparece na sexta
+    expect(botao('Sex')).toHaveAttribute('aria-pressed', 'true')
     await act(async () => falhar())
+    await waitFor(() => expect(botao('Seg')).toHaveAttribute('aria-pressed', 'true'))
+    await userEvent.click(botao('Sex'))
     await userEvent.click(botao('Salvar'))
     await waitFor(() => expect(bank.base).toMatchObject([{ weekday: 5 }]))
   })

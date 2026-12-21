@@ -29,7 +29,7 @@ function OpenDurationSheet({ block, type, onSave, onUnmark, onClose }: DurationS
   const actual = block.actualMinutes ?? planned
   const [minutes, setMinutes] = useState(actual)
   const shortcuts = [
-    { label: '−30 min', value: Math.max(STEP, planned - 30) },
+    ...(planned > 30 ? [{ label: '−30 min', value: planned - 30 }] : []),
     { label: 'Como planejado', value: planned },
     { label: '+30 min', value: planned + 30 },
   ]

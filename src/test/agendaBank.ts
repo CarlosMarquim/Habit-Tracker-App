@@ -69,7 +69,9 @@ export function mockWeeks() {
     if (base.length > 0 && !guardada(start)) putWeek(start, materializeWeek(start, base))
   })
   vi.mocked(agenda.refillEmptyWeek).mockReset().mockImplementation(async (_db, start, base) => {
-    if (!guardada(start)?.blocks.length) putWeek(start, materializeWeek(start, base))
+    if (base.length === 0 || guardada(start)?.blocks.length) return false
+    putWeek(start, materializeWeek(start, base))
+    return true
   })
   vi.mocked(agenda.replaceWeek).mockReset().mockImplementation(async (_db, start, blocks) => {
     if (guardada(start)?.blocks.some((b) => b.done)) throw new agenda.WeekHasDoneBlocksError()
@@ -81,6 +83,7 @@ export function mockWeeks() {
   })
   vi.mocked(agenda.updateWeekBlock).mockReset().mockImplementation(async (_db, id, patch) => {
     needType(patch.typeId)
+    if (!bank.weeks.some((w) => w.blocks.some((b) => b.id === id))) throw new agenda.WeekBlockGoneError()
     inEveryWeek((blocks) => patchIn(blocks, id, patch))
   })
   vi.mocked(agenda.deleteWeekBlock).mockReset().mockImplementation(async (_db, id) => {

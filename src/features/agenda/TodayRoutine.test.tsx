@@ -53,7 +53,7 @@ function abrir(start: Partial<typeof bank> = {}) {
     ...start,
   })
   mockWeeks()
-  return renderApp(<TodayRoutine />)
+  return renderApp(<TodayRoutine />, { seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }]] })
 }
 const agora = () => document.querySelector('[aria-current="time"]')
 
@@ -108,8 +108,8 @@ it('sem rotina base, mostra "Sem blocos hoje. Monte sua rotina na Agenda."; num 
   expect(await screen.findByText('Sem blocos hoje.')).toBeInTheDocument()
 })
 
-it('cópia que ficou sem blocos avisa também em Hoje', async () => {
+it('cópia que ficou sem blocos avisa também em Hoje, sem botão: resolver é na Agenda', async () => {
   abrir({ weeks: [{ weekStart: ATUAL, blocks: [] }] })
-  await userEvent.click(await screen.findByRole('button', { name: 'Trazer os blocos da rotina base' }))
-  expect(await screen.findByText('0 de 2')).toBeInTheDocument()
+  expect(await screen.findByText('Esta semana está sem nenhum bloco. Veja na Agenda.')).toBeInTheDocument()
+  expect(screen.queryByRole('button')).toBeNull()
 })

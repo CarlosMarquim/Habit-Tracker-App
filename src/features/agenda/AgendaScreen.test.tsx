@@ -3,7 +3,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
-import { ensureWeekCopy, refillEmptyWeek, replaceWeek, saveWeekBlock, updateWeekBlock } from '../../data/agenda'
+import { ensureWeekCopy, getStoredWeek, refillEmptyWeek, replaceWeek, saveWeekBlock, updateWeekBlock } from '../../data/agenda'
 import { listTasks, updateTask } from '../../data/tasks'
 import { materializeWeek, type StoredWeek, type WeekBlock } from '../../domain/agenda'
 import type { Task } from '../../domain/tasks'
@@ -41,6 +41,7 @@ const ATUAL = '2026-12-21' // hoje é quarta, 23
 const PASSADA = '2026-12-14'
 const FUTURA = '2026-12-28'
 const AVISO_FALHA = 'Não deu para salvar. Tente de novo.'
+const SUMIU = 'Este bloco não está mais nesta semana.'
 const VAZIA = 'Esta semana está sem nenhum bloco.'
 const types = [tipo('fac', 'Faculdade'), tipo('tre', 'Treino', 'musgo')]
 const base = [
@@ -104,10 +105,33 @@ describe('cópia da semana', () => {
   it('abrir a semana atual cria a cópia uma vez, com a rotina que está no banco', async () => {
     resetBank({ types, base: [...base, bloco('nova', 'fac', { weekday: 1 })] }) // mudou em outro aparelho
     mockWeeks()
-    renderApp(<AppRoutes />, { route: '/agenda', seed: [[['blockTypes'], types], [['baseBlocks'], base]] })
+    renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
     await waitFor(() => expect(guardada(ATUAL)?.blocks).toHaveLength(4))
     expect(await within(await dia('Segunda, 21')).findByText('Faculdade')).toBeInTheDocument()
     expect(ensureWeekCopy).toHaveBeenCalledTimes(1)
+  })
+
+  it('rotina esvaziada em outro aparelho: tenta copiar uma vez só e passa a mostrar o convite', async () => {
+    resetBank({ types })
+    mockWeeks()
+    renderApp(<AppRoutes />, { route: '/agenda', seed: [[['profile'], { id: 'u1', name: 'Ana', theme: 'system' }], [['blockTypes'], types], [['baseBlocks'], base]] })
+    expect(await screen.findByRole('button', { name: 'Montar rotina base' })).toBeInTheDocument()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(ensureWeekCopy).toHaveBeenCalledTimes(1)
+    expect(guardada(ATUAL)).toBeUndefined()
+  })
+
+  it('refazer a semana atual e abri-la copia de novo, da rotina nova', async () => {
+    abrir()
+    await copiada()
+    await userEvent.click(botao('Rotina base e tipos'))
+    await editar(/^Editar Faculdade/)
+    await userEvent.click(botao('Remover da rotina'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Refazer a partir da nova rotina' }))
+    await userEvent.click(botao('Refazer semana'))
+    await waitFor(() => expect(guardada(ATUAL)).toBeUndefined())
+    await userEvent.click(botao('Voltar'))
+    await waitFor(() => expect(guardada(ATUAL)?.blocks.map((b) => b.id)).toEqual(['b@2026-12-23', 'c@2026-12-25']))
   })
 
   it('a cópia automática faz reler as semanas que o aviso da rotina usa', async () => {
@@ -160,6 +184,37 @@ describe('cópia da semana', () => {
     expect(refillEmptyWeek).toHaveBeenCalledTimes(1)
     expect(screen.queryByText(VAZIA)).toBeNull()
   })
+
+  it('trazer a rotina tira a semana do aviso de rotina mudada', async () => {
+    localStorage.setItem(`rotina-mudou:u1:${ATUAL}`, '1')
+    abrir({ weeks: [{ weekStart: ATUAL, blocks: [] }] })
+    await userEvent.click(await screen.findByRole('button', { name: 'Trazer os blocos da rotina base' }))
+    await waitFor(() => expect(localStorage.getItem(`rotina-mudou:u1:${ATUAL}`)).toBeNull())
+  })
+
+  it('semana passada guardada sem blocos só avisa: ela é só leitura', async () => {
+    abrir({ weeks: [copia(ATUAL), { weekStart: PASSADA, blocks: [] }] })
+    await irPara('Semana anterior', '14 a 20 de dezembro')
+    expect(await screen.findByText(VAZIA)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Trazer os blocos da rotina base' })).toBeNull()
+  })
+
+  it('marcar depois de uma cópia que parou no meio não some calado: avisa e oferece trazer a rotina', async () => {
+    resetBank({ types, base })
+    mockWeeks()
+    vi.mocked(ensureWeekCopy).mockImplementationOnce(async () => {
+      bank.weeks = [{ weekStart: ATUAL, blocks: [] }]
+      vi.mocked(getStoredWeek).mockRejectedValueOnce(new Error('sem rede')).mockRejectedValueOnce(new Error('sem rede')) // nem dá para reler
+      throw new Error('sem rede')
+    })
+    reabrir()
+    const quarta = await dia('Quarta, 23')
+    await waitFor(() => expect(ensureWeekCopy).toHaveBeenCalledTimes(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    await userEvent.click(marca(quarta, /^Faculdade/))
+    expect(await screen.findByText(SUMIU)).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Trazer os blocos da rotina base' })).toBeInTheDocument()
+  })
 })
 
 describe('marcar', () => {
@@ -190,6 +245,24 @@ describe('marcar', () => {
     expect(folha('Duração realizada')).toBeNull()
     await waitFor(() => expect(marca(quarta, /^Treino/)).not.toBeChecked())
     await waitFor(() => expect(noBanco('b@2026-12-23')).toMatchObject({ done: false, actualMinutes: null }))
+  })
+
+  it('marcar um bloco apagado em outro aparelho avisa, relê e não o traz de volta', async () => {
+    abrir({ weeks: [copia(ATUAL)] })
+    const quarta = await dia('Quarta, 23')
+    bank.weeks = [{ weekStart: ATUAL, blocks: copia(ATUAL).blocks.slice(1) }]
+    await userEvent.click(marca(quarta, /^Faculdade/))
+    expect(await screen.findByText(SUMIU)).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Faculdade')).toBeNull())
+    expect(guardada(ATUAL)?.blocks).toHaveLength(2)
+  })
+
+  it('bloco de até 30 minutos não tem o atalho "−30 min"', async () => {
+    abrir({ weeks: [copia(ATUAL, { b: { end: '14:30', done: true, actualMinutes: 30 } })] })
+    await userEvent.click(marca(await dia('Quarta, 23'), /^Treino/))
+    expect(botao('+30 min')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '−30 min' })).toBeNull()
   })
 
   it('no ajuste, os atalhos partem do planejado, e zero não salva', async () => {
@@ -327,12 +400,42 @@ describe('mudar blocos', () => {
     expect(bank.base).toEqual(base)
   })
 
-  it('editar um bloco apagado em outro aparelho não o traz de volta', async () => {
+  it('com a folha aberta, o que não foi mexido acompanha outro aparelho, e só o dia é gravado', async () => {
+    const { queryClient } = abrir({ weeks: [copia(ATUAL)] })
+    await editar(/^Editar Treino · Corrida/)
+    bank.weeks = [copia(ATUAL, { c: { detail: 'Natação' } })]
+    act(() => void queryClient.setQueryData(['week', ATUAL], bank.weeks[0]))
+    await waitFor(() => expect(screen.getByLabelText('Detalhe')).toHaveValue('Natação'))
+    await userEvent.click(botao('Sáb'))
+    await salvar()
+    expect(gravacoes()).toEqual([['c@2026-12-25', { date: '2026-12-26' }]])
+    expect(noBanco('c@2026-12-25')).toMatchObject({ date: '2026-12-26', detail: 'Natação' })
+  })
+
+  it('edição que gravou mas falhou: voltar o dia e tentar de novo manda o dia outra vez', async () => {
+    abrir({ weeks: [copia(ATUAL)] })
+    await editar(/^Editar Faculdade/)
+    const gravar = vi.mocked(updateWeekBlock).getMockImplementation()!
+    vi.mocked(updateWeekBlock).mockImplementationOnce(async (...args) => {
+      await gravar(...args)
+      vi.mocked(getStoredWeek).mockRejectedValueOnce(new Error('sem rede')).mockRejectedValueOnce(new Error('sem rede'))
+      throw new Error('sem rede')
+    })
+    await userEvent.click(botao('Sex'))
+    await userEvent.click(botao('Salvar'))
+    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    await userEvent.click(botao('Qua'))
+    await salvar()
+    expect(noBanco('a@2026-12-23')?.date).toBe('2026-12-23')
+  })
+
+  it('editar um bloco apagado em outro aparelho avisa, fecha a folha e não o traz de volta', async () => {
     abrir({ weeks: [copia(ATUAL)] })
     await editar(/^Editar Faculdade/)
     bank.weeks = [{ weekStart: ATUAL, blocks: copia(ATUAL).blocks.slice(1) }]
     await userEvent.click(botao('Sex'))
     await salvar()
+    expect(await screen.findByText(SUMIU)).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Faculdade')).toBeNull())
     expect(guardada(ATUAL)?.blocks).toHaveLength(2)
   })

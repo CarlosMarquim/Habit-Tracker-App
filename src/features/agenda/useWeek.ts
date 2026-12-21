@@ -1,4 +1,4 @@
-import { useQuery, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useOptimistic } from '../../app/useOptimistic'
 import { useToast } from '../../app/useToast'
@@ -12,10 +12,11 @@ import {
   replaceWeek,
   saveWeekBlock,
   updateWeekBlock,
+  WeekBlockGoneError,
   WeekHasDoneBlocksError,
   type WeekBlockPatch,
 } from '../../data/agenda'
-import { baseBlocksQuery, storedWeekQuery } from '../../data/queries'
+import { baseBlocksQuery, profileQuery, storedWeekQuery } from '../../data/queries'
 import type { BlockType } from '../../data/records'
 import { supabase } from '../../data/supabase'
 import {
@@ -32,6 +33,7 @@ import {
 } from '../../domain/agenda'
 import { addDays, type CalendarDate } from '../../domain/dates'
 import { newId } from '../../lib/id'
+import { clearOutdated } from './outdatedWeeks'
 import { AGENDA_SCOPE, applyWrite, useBlockTypes, type Write } from './useRoutine'
 
 /**
@@ -46,6 +48,8 @@ type BlockChange = { write: Write<WeekBlock, WeekBlockPatch> } | { remove: strin
 
 /** Os mesmos para todas: a cópia e as mudanças também aparecem no aviso da rotina (`weeksFrom`). */
 const KEYS = [['week'], ['weeksFrom']]
+/** Quem copia da rotina do banco também a relê: a da tela pode ser outra. */
+const COPY_KEYS = [...KEYS, ['baseBlocks']]
 
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 /** A mesma ordem do banco. */
@@ -80,7 +84,10 @@ export interface Week {
   /** Marca com a duração planejada, ou desmarca e limpa a duração. */
   toggle(block: WeekBlock): void
   setMinutes(block: WeekBlock, minutes: number): void
-  /** Criar leva o bloco inteiro; editar, só o que mudou. A promessa falha se o banco recusar. */
+  /**
+   * Criar leva o bloco inteiro; editar, só o que mudou. A promessa falha se o banco recusar. Se o bloco não
+   * está mais lá, avisa e termina bem: não há o que tentar de novo.
+   */
   save(write: Write<WeekBlock, WeekBlockPatch>): Promise<void>
   remove(id: string): Promise<void>
   /** Troca todos os blocos pelos da semana anterior. */
@@ -97,6 +104,8 @@ export interface Week {
 export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Week {
   const today = useToday()
   const toast = useToast()
+  const queryClient = useQueryClient()
+  const userId = useQuery(profileQuery(supabase)).data?.id
   const { query: typesQuery, types } = useBlockTypes()
   const baseQuery = useQuery(baseBlocksQuery(supabase))
   const weekQuery = useQuery(storedWeekQuery(supabase, start))
@@ -115,7 +124,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     scope: AGENDA_SCOPE,
     mutate: (vars) => ensureCopy(vars.start),
     apply: (queryClient, vars) => changeWeek(queryClient, vars, (list) => list),
-    keys: KEYS,
+    keys: COPY_KEYS,
     explained: () => true, // a pessoa não pediu nada, e a rotina continua na tela
   })
 
@@ -134,6 +143,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
       )
     },
     keys: KEYS,
+    explained: (error) => error instanceof WeekBlockGoneError,
   })
 
   const replace = useOptimistic<OfWeek & { blocks: WeekBlock[] }>({
@@ -146,23 +156,45 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
 
   const refill = useOptimistic<OfWeek>({
     scope: AGENDA_SCOPE,
-    mutate: async (vars) => refillEmptyWeek(supabase, vars.start, await listBaseBlocks(supabase)),
+    async mutate(vars) {
+      const filled = await refillEmptyWeek(supabase, vars.start, await listBaseBlocks(supabase))
+      // Agora ela segue a rotina nova: não há o que refazer.
+      if (filled && userId !== undefined) clearOutdated(userId, [vars.start])
+    },
     apply: (queryClient, vars) =>
       changeWeek(queryClient, vars, (list) => (list.length > 0 ? list : materializeWeek(vars.start, vars.base))),
-    keys: KEYS,
+    keys: COPY_KEYS,
   })
 
   // Espera as leituras a caminho: a semana pode já existir, criada em outro aparelho.
   const settled = loaded && !weekQuery.isFetching && !baseQuery.isFetching
   const needsCopy = settled && shouldCopyWeek(start, today, base, stored)
-  /** Se a cópia falhou, não insiste sozinho: tenta de novo na próxima gravação ou ao reabrir a tela. */
-  const failed = useRef(new Set<CalendarDate>())
+  /**
+   * Uma tentativa por semana a cada vez que a tela abre, dê no que der: a cópia pode falhar, ou dar certo sem
+   * criar nada, se a rotina foi esvaziada em outro aparelho.
+   */
+  const tried = useRef(new Set<CalendarDate>())
   useEffect(() => {
-    if (!needsCopy || failed.current.has(start)) return
-    copy({ start, base }).catch(() => failed.current.add(start))
+    if (!needsCopy || tried.current.has(start)) return
+    tried.current.add(start)
+    copy({ start, base }).catch(() => {})
   })
 
-  const patch = (id: string, fields: WeekBlockPatch) => change.run({ ...ofWeek, change: { write: { id, patch: fields } } })
+  async function save(write: Write<WeekBlock, WeekBlockPatch>) {
+    try {
+      await change.runAsync({ ...ofWeek, change: { write } })
+    } catch (error) {
+      if (error instanceof WeekBlockGoneError) {
+        toast.show({ message: error.message, icon: 'fechar' })
+        // A semana já é relida; sem cópia, o bloco vinha da rotina deste aparelho.
+        void queryClient.invalidateQueries({ queryKey: ['baseBlocks'] })
+        return
+      }
+      if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+      throw error
+    }
+  }
+  const patch = (id: string, fields: WeekBlockPatch) => void save({ id, patch: fields }).catch(() => {}) // já avisado
 
   return {
     queries: [weekQuery, baseQuery, typesQuery],
@@ -178,14 +210,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     },
     // `done` vai junto: se outro aparelho desmarcou, não sobra duração num bloco por fazer.
     setMinutes: (block, minutes) => patch(block.id, { done: true, actualMinutes: minutes }),
-    async save(write) {
-      try {
-        await change.runAsync({ ...ofWeek, change: { write } })
-      } catch (error) {
-        if (error instanceof BlockTypeGoneError) void typesQuery.refetch()
-        throw error
-      }
-    },
+    save,
     remove: (id) => change.runAsync({ ...ofWeek, change: { remove: id } }),
     repeatPrevious() {
       replace.runAsync({ ...ofWeek, blocks: repeatWeek(previous, start, newId) }).catch((error: unknown) => {

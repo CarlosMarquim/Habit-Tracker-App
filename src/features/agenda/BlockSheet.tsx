@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { useChangedFields } from '../../app/useChangedFields'
 import { isValidBlockTime, type Time } from '../../domain/agenda'
 import type { Weekday } from '../../domain/dates'
 import { shortWeekday } from '../../domain/format'
@@ -14,7 +15,7 @@ import { suggestedColor, useBlockTypes } from './useRoutine'
 import { useSheetWrite, type SheetWrite } from './useSheetWrite'
 
 export interface BlockDraft {
-  /** Vazio enquanto nenhum tipo foi escolhido. Em `onSubmit` é sempre um tipo que já está no banco. */
+  /** Vazio enquanto nenhum tipo foi escolhido. Ao gravar é sempre um tipo que já está no banco. */
   typeId: string
   detail: string | null
   day: Weekday
@@ -25,13 +26,18 @@ export interface BlockDraft {
 export interface BlockSheetProps {
   open: boolean
   title: string
-  /** Só vale ao abrir. Com `typeId`, é um bloco que já existe. */
-  initial: BlockDraft | null
   /**
-   * Devolver a promessa da gravação faz a folha esperar por ela. Se falhar, a folha continua aberta com o
-   * que foi preenchido; o aviso fica com quem grava. Se der certo, a folha chama `onClose`.
+   * O bloco como está agora no cache ou, sem `typeId`, o começo de um novo. O que a pessoa não mexeu
+   * acompanha o que mudar aqui com a folha aberta.
    */
-  onSubmit: (draft: BlockDraft) => void | Promise<void>
+  block: BlockDraft | null
+  /**
+   * As duas devolvem a promessa da gravação, e a folha espera por ela. Se falhar, a folha continua aberta
+   * com o que foi preenchido; o aviso fica com quem grava. Se der certo, a folha chama `onClose`.
+   */
+  onCreate: (draft: BlockDraft) => Promise<void>
+  /** Só com o que a pessoa mudou. Sem mudança, não é chamado. */
+  onEdit: (patch: Partial<BlockDraft>) => Promise<void>
   onRemove?: () => void | Promise<void>
   removeLabel?: string
   onClose: () => void
@@ -52,7 +58,7 @@ function OpenBlockSheet({ title, onClose, ...form }: Omit<BlockSheetProps, 'open
   const formId = useId()
   const { query } = useBlockTypes()
   const { busy, run } = useSheetWrite(onClose)
-  const editing = !!form.initial?.typeId
+  const editing = !!form.block?.typeId
   return (
     <Sheet
       title={title}
@@ -75,9 +81,12 @@ interface BlockFormProps extends Omit<BlockSheetProps, 'open' | 'title' | 'onClo
   editing: boolean
 }
 
-function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco', formId, editing, busy, run }: BlockFormProps) {
+function BlockForm({ block, onCreate, onEdit, onRemove, removeLabel = 'Remover bloco', formId, editing, busy, run }: BlockFormProps) {
   const { types, saveType } = useBlockTypes()
-  const [draft, setDraft] = useState(initial ?? NEW_BLOCK)
+  const stored = block ?? NEW_BLOCK
+  const [touched, setTouched] = useState<Partial<BlockDraft>>({})
+  const draft: BlockDraft = { ...stored, ...touched }
+  const { changes, failed } = useChangedFields<BlockDraft>()
   const [errors, setErrors] = useState<{ type?: string; start?: string; end?: string }>({})
   const [creatingType, setCreatingType] = useState(false)
   // As sugestões têm id fixo: se o tipo foi criado e o bloco falhou, tentar de novo usa o mesmo tipo.
@@ -87,7 +96,7 @@ function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco',
   const options = suggesting ? suggestions : types
 
   function change(patch: Partial<BlockDraft>) {
-    setDraft((current) => ({ ...current, ...patch }))
+    setTouched((current) => ({ ...current, ...patch }))
     setErrors({})
   }
 
@@ -101,10 +110,17 @@ function BlockForm({ initial, onSubmit, onRemove, removeLabel = 'Remover bloco',
     if (found.type || found.start || found.end) return
 
     const suggestion = types.some((type) => type.id === draft.typeId) ? undefined : suggestions.find((s) => s.id === draft.typeId)
-    void run('save', async () => {
-      if (suggestion) await saveType({ create: { ...suggestion, color: suggestedColor(types) } })
-      await onSubmit({ ...draft, detail: draft.detail?.trim() || null })
-    })
+    const fields = touched.detail === undefined ? touched : { ...touched, detail: touched.detail?.trim() || null }
+    const patch = changes(fields, stored)
+    void run(
+      'save',
+      async () => {
+        if (suggestion) await saveType({ create: { ...suggestion, color: suggestedColor(types) } })
+        if (!editing) await onCreate({ ...draft, ...fields })
+        else if (Object.keys(patch).length > 0) await onEdit(patch)
+      },
+      { onError: () => failed(patch) },
+    )
   }
 
   return (

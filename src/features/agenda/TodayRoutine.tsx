@@ -4,7 +4,6 @@ import { useNow, useToday } from '../../app/useToday'
 import { weekStart } from '../../domain/dates'
 import { SectionTitle } from '../../ui/SectionTitle'
 import { DurationSheet } from './DurationSheet'
-import { EmptyWeekNotice } from './EmptyWeekNotice'
 import { useWeek } from './useWeek'
 import { WeekBlocks } from './WeekBlocks'
 
@@ -17,17 +16,18 @@ export function TodayRoutine() {
   const blocks = week.blocks.filter((block) => block.date === today)
   // Se o dia virou ou o bloco foi desmarcado em outro aparelho, a folha fecha.
   const adjusted = blocks.find((block) => block.id === adjusting && block.done) ?? null
+  const nothingToday = week.empty
+    ? 'Esta semana está sem nenhum bloco. Veja na Agenda.'
+    : week.noRoutine
+      ? 'Sem blocos hoje. Monte sua rotina na Agenda.'
+      : 'Sem blocos hoje.'
 
   return (
     <QueryBoundary queries={week.queries} skeleton={null}>
       {/* relative: fica acima da luz de fundo, que é absoluta */}
       <div className="relative flex flex-col gap-3">
         <SectionTitle title="Rotina" detail={blocks.length > 0 ? `${blocks.filter((b) => b.done).length} de ${blocks.length}` : undefined} />
-        {week.empty ? (
-          <EmptyWeekNotice onRefill={week.refill} />
-        ) : blocks.length === 0 ? (
-          <p className="m-0 px-0.5 text-subhead text-label-3">{week.noRoutine ? 'Sem blocos hoje. Monte sua rotina na Agenda.' : 'Sem blocos hoje.'}</p>
-        ) : null}
+        {blocks.length === 0 ? <p className="m-0 px-0.5 text-subhead text-label-3">{nothingToday}</p> : null}
         <WeekBlocks blocks={blocks} types={week.types} today={today} now={now} onToggle={week.toggle} onAdjust={(block) => setAdjusting(block.id)} />
       </div>
       <DurationSheet

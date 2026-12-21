@@ -26,21 +26,9 @@ export function BaseRoutineScreen() {
   const navigate = useNavigate()
   const { queries, types, base, saveBase, removeBase, redoWeeks, redoWeek, keepWeeks } = useRoutine()
   const [editing, setEditing] = useState<Editing | null>(null)
-  const original = editing?.original ?? null
-
-  async function submit({ day, ...fields }: BlockDraft) {
-    if (!editing) return
-    const next = { ...fields, weekday: day }
-    if (editing.original) {
-      // Compara com a lista de agora: a da abertura podia mostrar uma edição que depois falhou.
-      const { id } = editing.original
-      const patch = changedFields(base.find((block) => block.id === id) ?? editing.original, next)
-      if (Object.keys(patch).length === 0) return
-      await saveBase({ id, patch })
-    } else {
-      await saveBase({ create: { id: editing.id, ...next } })
-    }
-  }
+  const opened = editing?.original ?? null
+  // Como está agora; se saiu da lista com a folha aberta, vale o da abertura.
+  const original = opened && (base.find((block) => block.id === opened.id) ?? opened)
 
   return (
     <>
@@ -63,8 +51,13 @@ export function BaseRoutineScreen() {
       <BlockSheet
         open={editing !== null}
         title={original ? 'Editar bloco' : 'Novo bloco'}
-        initial={editing && draftOf(editing)}
-        onSubmit={submit}
+        block={original ? draftOf(original) : editing && !editing.original ? newDraft(editing.day) : null}
+        onCreate={async ({ day, ...fields }) => {
+          if (editing && !editing.original) await saveBase({ create: { id: editing.id, ...fields, weekday: day } })
+        }}
+        onEdit={async (patch) => {
+          if (original) await saveBase({ id: original.id, patch: patchOf(patch) })
+        }}
         onRemove={original ? () => removeBase(original.id) : undefined}
         removeLabel="Remover da rotina"
         onClose={() => setEditing(null)}
@@ -73,20 +66,14 @@ export function BaseRoutineScreen() {
   )
 }
 
-function draftOf(editing: Editing): BlockDraft {
-  if (!editing.original) return { typeId: '', detail: null, day: editing.day, start: '08:00', end: '09:00' }
-  const { typeId, detail, weekday, start, end } = editing.original
+function draftOf({ typeId, detail, weekday, start, end }: BaseBlock): BlockDraft {
   return { typeId, detail, day: weekday, start, end }
 }
 
-function changedFields(before: BaseBlock, after: Omit<BaseBlock, 'id'>): BaseBlockPatch {
-  const patch: BaseBlockPatch = {}
-  if (after.weekday !== before.weekday) patch.weekday = after.weekday
-  if (after.start !== before.start) patch.start = after.start
-  if (after.end !== before.end) patch.end = after.end
-  if (after.typeId !== before.typeId) patch.typeId = after.typeId
-  if (after.detail !== before.detail) patch.detail = after.detail
-  return patch
+const newDraft = (day: Weekday): BlockDraft => ({ typeId: '', detail: null, day, start: '08:00', end: '09:00' })
+
+function patchOf({ day, ...fields }: Partial<BlockDraft>): BaseBlockPatch {
+  return day === undefined ? fields : { ...fields, weekday: day }
 }
 
 interface DaySectionProps {

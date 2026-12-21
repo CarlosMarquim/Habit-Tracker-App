@@ -22,6 +22,7 @@ import {
   updateBaseBlock,
   updateBlockType,
   updateWeekBlock,
+  WeekBlockGoneError,
   WeekHasDoneBlocksError,
 } from './agenda'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
@@ -290,19 +291,48 @@ describe('agenda (banco real)', () => {
       expect(await getStoredWeek(a.db, SEMANA)).toBeNull()
     })
 
-    it('se os blocos da cópia não entram, a semana não fica guardada vazia', async () => {
-      await expect(ensureWeekCopy(a.db, SEMANA, [makeBase(crypto.randomUUID())])).rejects.toBeInstanceOf(BlockTypeGoneError)
+    /** O mesmo banco, mas as `vezes` primeiras gravações de blocos falham. */
+    function comFalhas(vezes: number): typeof a.db {
+      let faltam = vezes
+      const db = Object.create(a.db) as typeof a.db
+      db.from = ((table: string) =>
+        table === 'week_blocks' && faltam > 0
+          ? {
+              upsert: async () => {
+                faltam -= 1
+                return { error: new Error('a conexão caiu') }
+              },
+              select: () => a.db.from(table).select('*'),
+            }
+          : a.db.from(table)) as typeof a.db.from
+      return db
+    }
+
+    it('se os blocos da cópia não entram na primeira vez, ela tenta de novo', async () => {
+      const { base, blocks } = await comRotina()
+      await ensureWeekCopy(comFalhas(1), SEMANA, base)
+      expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(blocks)
+    })
+
+    it('se continuam sem entrar, falha e deixa a semana vazia: apagá-la levaria o que outro aparelho gravasse no meio', async () => {
+      const { base } = await comRotina()
+      await expect(ensureWeekCopy(comFalhas(9), SEMANA, base)).rejects.toThrow('a conexão caiu')
+      expect(await getStoredWeek(a.db, SEMANA)).toEqual({ weekStart: SEMANA, blocks: [] })
+    })
+
+    it('com a rotina vazia, refillEmptyWeek não cria a semana', async () => {
+      expect(await refillEmptyWeek(a.db, SEMANA, [])).toBe(false)
       expect(await getStoredWeek(a.db, SEMANA)).toBeNull()
     })
 
     it('refillEmptyWeek preenche a cópia que ficou sem blocos e não mexe na que tem algum', async () => {
       const { base, blocks } = await comRotina()
       await saveWeekCopy(a.db, SEMANA, []) // a conexão caiu entre a semana e os blocos
-      await refillEmptyWeek(a.db, SEMANA, base)
+      expect(await refillEmptyWeek(a.db, SEMANA, base)).toBe(true)
       expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual(blocks)
 
       await deleteWeekBlock(a.db, blocks[0].id)
-      await refillEmptyWeek(a.db, SEMANA, base)
+      expect(await refillEmptyWeek(a.db, SEMANA, base)).toBe(false)
       expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([blocks[1]])
     })
 
@@ -328,7 +358,7 @@ describe('agenda (banco real)', () => {
       expect((await getStoredWeek(a.db, SEMANA))?.blocks.map((b) => b.id)).toEqual(blocks.map((b) => b.id))
     })
 
-    it('atualizar bloco da semana muda só os campos enviados e não recria o que foi apagado', async () => {
+    it('atualizar bloco da semana muda só os campos enviados; o que foi apagado falha com WeekBlockGoneError e não volta', async () => {
       const { base, blocks } = await comRotina()
       await ensureWeekCopy(a.db, SEMANA, base)
       await updateWeekBlock(a.db, blocks[0].id, { date: '2026-12-25', start: '07:00', end: '08:00', detail: 'Piscina' })
@@ -340,7 +370,7 @@ describe('agenda (banco real)', () => {
       expect((await getStoredWeek(a.db, SEMANA))?.blocks[1]).toMatchObject({ done: false, actualMinutes: null })
 
       await deleteWeekBlock(a.db, blocks[0].id)
-      await updateWeekBlock(a.db, blocks[0].id, { done: true })
+      await expect(updateWeekBlock(a.db, blocks[0].id, { done: true })).rejects.toBeInstanceOf(WeekBlockGoneError)
       expect((await getStoredWeek(a.db, SEMANA))?.blocks).toEqual([blocks[1]])
     })
 

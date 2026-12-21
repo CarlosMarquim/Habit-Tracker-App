@@ -1,5 +1,6 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { QueryBoundary } from '../../app/QueryBoundary'
+import { useChangedFields } from '../../app/useChangedFields'
 import { useToday } from '../../app/useToday'
 import type { GoalPatch } from '../../data/goals'
 import { formatNumber, parseNumber } from '../../domain/format'
@@ -56,9 +57,6 @@ function parseTarget(text: string): { value: number | null; error?: string } {
   return value > 0 ? { value } : { value: null, error: 'O alvo precisa ser maior que zero.' }
 }
 
-const sameValue = (a: unknown, b: unknown) =>
-  Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((item) => b.includes(item)) : a === b
-
 export interface GoalSheetProps {
   /** A meta como está agora na lista ou, para criar, uma em branco com o id já pronto. */
   goal: Goal
@@ -81,8 +79,7 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
   const [touched, setTouched] = useState<Partial<Form>>({})
   const [errors, setErrors] = useState<Partial<Record<keyof Form, string>>>({})
   const [confirming, setConfirming] = useState(false)
-  /** Campos de uma tentativa que falhou: podem ter chegado ao banco, então a próxima os manda de novo. */
-  const unsure = useRef(new Set<keyof Fields>())
+  const { changes, failed } = useChangedFields<Fields>()
 
   const form: Form = { ...formOf(goal), ...touched }
   const isNumber = form.kind === 'number'
@@ -143,13 +140,13 @@ export function GoalSheet({ goal, creating, onSaved, onClose }: GoalSheetProps) 
       void run('save', () => save({ create: { ...goal, ...fields } }), { onSaved: saved })
       return
     }
-    const changed = (Object.keys(fields) as (keyof Fields)[]).filter((key) => unsure.current.has(key) || !sameValue(fields[key], goal[key]))
+    const patch = changes(fields, goal)
     void run(
       'save',
       async () => {
-        if (changed.length > 0) await save({ id: goal.id, patch: Object.fromEntries(changed.map((key) => [key, fields[key]])) })
+        if (Object.keys(patch).length > 0) await save({ id: goal.id, patch })
       },
-      { onSaved: saved, onError: () => changed.forEach((key) => unsure.current.add(key)) },
+      { onSaved: saved, onError: () => failed(patch) },
     )
   }
 
