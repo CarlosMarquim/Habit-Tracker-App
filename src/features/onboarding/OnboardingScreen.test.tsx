@@ -284,6 +284,28 @@ describe('passo 1: hábitos', () => {
     await waitFor(() => expect(banco.map((h) => h.name)).toEqual(['Treinar']))
   })
 
+  it('se apagar o hábito tirado também falha, tentar de novo ainda o apaga', async () => {
+    perderResposta()
+    vi.mocked(saveHabits).mockImplementationOnce(async () => {
+      throw new Error('sem rede')
+    })
+    vi.mocked(deleteHabit).mockRejectedValueOnce(new Error('sem rede'))
+    await passo1('apagar-falhou')
+    vi.mocked(listHabits).mockReturnValue(new Promise(() => {})) // a releitura depois da falha não responde
+    await tocar('Adicionar Ler')
+    await tocar('Adicionar Treinar')
+    await tocar('Continuar') // chega ao banco, a resposta se perde
+    await waitFor(() => expect(botao('Continuar')).toBeEnabled())
+    await tocar('Adicionar Ler')
+    await tocar('Continuar') // apagar e criar falham
+    await waitFor(() => expect(deleteHabit).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(botao('Continuar')).toBeEnabled())
+    expect(banco.map((h) => h.name)).toEqual(['Ler', 'Treinar'])
+    await tocar('Continuar')
+    await titulo('Sua rotina base')
+    await waitFor(() => expect(banco.map((h) => h.name)).toEqual(['Treinar']))
+  })
+
   it('dois toques em Continuar gravam uma vez só', async () => {
     let responder!: () => void
     vi.mocked(saveHabits).mockReturnValue(new Promise((resolve) => (responder = resolve)))

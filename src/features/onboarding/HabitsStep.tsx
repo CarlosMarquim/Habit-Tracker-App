@@ -23,8 +23,10 @@ export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: {
     busy.current = true
     setSaving(true)
     // Uma tentativa anterior pode ter chegado ao banco sem resposta: o que a pessoa tirou sai de lá também.
+    // O id continua em `sent`, porque apagar também pode falhar. Apagar o que já não existe não faz nada,
+    // e se a pessoa escolher de novo, criar vem depois de apagar (mesmo escopo, em ordem).
     for (const choice of choices) {
-      if (!choice.chosen && sent.current.delete(choice.id)) remove(choice)
+      if (!choice.chosen && sent.current.has(choice.id)) remove(choice)
     }
     for (const choice of chosen) sent.current.add(choice.id)
     const saved = await create(chosen)

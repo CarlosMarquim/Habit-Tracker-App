@@ -11,7 +11,7 @@ export interface Choice extends HabitSuggestion {
 export interface Choices {
   choices: Choice[]
   setChoices: Dispatch<SetStateAction<Choice[]>>
-  /** Ids já enviados ao banco em alguma tentativa: podem estar lá mesmo sem resposta. */
+  /** Ids já enviados ao banco em alguma tentativa: podem estar lá mesmo sem resposta. Nunca saem daqui. */
   sent: RefObject<Set<string>>
 }
 
