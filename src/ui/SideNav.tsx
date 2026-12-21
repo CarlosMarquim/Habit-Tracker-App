@@ -5,6 +5,7 @@ import { Icon } from './Icon'
 import { NAV_ITEMS } from './navItems'
 
 export interface SideNavProps {
+  /** Sem ele, o botão "Anotar tarefa" não aparece. */
   onAdd?: () => void
   className?: string
 }
@@ -24,7 +25,7 @@ export function SideNav({ onAdd, className }: SideNavProps) {
         </NavLink>
       ))}
       <div className="lm-side__foot">
-        <Button fullWidth onClick={onAdd}>Anotar tarefa</Button>
+        {onAdd ? <Button fullWidth onClick={onAdd}>Anotar tarefa</Button> : null}
         <NavLink to="/ajustes" className="lm-btn lm-btn--ghost lm-btn--full">Ajustes</NavLink>
       </div>
     </nav>

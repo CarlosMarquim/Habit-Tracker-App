@@ -20,3 +20,72 @@ body {
 .lm-chipbtn {
   min-height: 44px;
 }
+
+/* ---------- Moldura do app ---------- */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --side-gap: max(var(--space-4), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --page-top: max(56px, var(--safe-top) + var(--space-2));
+  --tabbar-bottom: max(14px, var(--safe-bottom));
+  --tabbar-height: 68px; /* aba de 54px + 6px de cada lado + borda */
+}
+
+.app-shell {
+  position: relative;
+  min-height: 100dvh;
+}
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 640px;
+  margin: 0 auto;
+  /* a barra de abas flutua: a folga embaixo impede que ela cubra o fim da tela */
+  padding: var(--page-top) var(--side-gap) calc(120px + var(--safe-bottom));
+}
+.app-tabbar {
+  position: fixed;
+  z-index: 10;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: var(--tabbar-bottom);
+  display: flex;
+  justify-content: center;
+}
+.app-side {
+  position: fixed;
+  z-index: 10;
+  left: var(--space-4);
+  top: var(--space-4);
+  bottom: var(--space-4);
+}
+.app-toast {
+  position: fixed;
+  z-index: 80; /* acima das folhas e dos diálogos */
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--tabbar-bottom) + var(--tabbar-height) + var(--space-3));
+  max-width: 400px;
+  margin: 0 auto;
+}
+@media (min-width: 1024px) {
+  .app-main {
+    max-width: none;
+    padding: var(--space-6) var(--space-6) var(--space-6) 260px;
+  }
+  .app-toast {
+    bottom: var(--space-5);
+  }
+}
+
+.app-login {
+  position: relative;
+  min-height: 100dvh;
+}
+.app-login__column {
+  position: relative;
+  max-width: 390px;
+  margin: 0 auto;
+  padding: var(--page-top) var(--space-5) calc(40px + var(--safe-bottom));
+}
