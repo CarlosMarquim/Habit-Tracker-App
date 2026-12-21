@@ -19,6 +19,7 @@ import { ScreenHeader } from '../../ui/ScreenHeader'
 import { Skeleton } from '../../ui/Skeleton'
 import { DaySheet } from '../habits/DaySheet'
 import { useHabits, useToggleHabit } from '../habits/useHabits'
+import { UrgentTasks } from '../tasks/UrgentTasks'
 import { fireView } from './fireView'
 
 export function TodayScreen() {
@@ -36,6 +37,7 @@ export function TodayScreen() {
       />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="hoje" />}>
         <TodayContent />
+        <UrgentTasks />
       </QueryBoundary>
     </>
   )

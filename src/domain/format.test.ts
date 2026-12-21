@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dayAndMonth, dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, weekRange,
+  completedLabel, dayAndMonth, dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, weekRange,
 } from './format'
 
 describe('textos de data', () => {
@@ -12,6 +12,13 @@ describe('textos de data', () => {
   it('intervalo da semana, inclusive atravessando mês e ano', () => {
     expect(weekRange('2026-12-14')).toBe('14 a 20 de dezembro')
     expect(weekRange('2026-12-28')).toBe('28 de dezembro a 3 de janeiro')
+  })
+
+  it('quando a tarefa foi concluída', () => {
+    expect(completedLabel('2026-12-18', '2026-12-18')).toBe('Concluída hoje')
+    expect(completedLabel('2026-12-17', '2026-12-18')).toBe('Concluída ontem')
+    expect(completedLabel('2026-12-12', '2026-12-18')).toBe('Concluída em 12 de dezembro')
+    expect(completedLabel('2025-12-12', '2026-12-18')).toBe('Concluída em 12 de dezembro de 2025')
   })
 
   it('título do período', () => {

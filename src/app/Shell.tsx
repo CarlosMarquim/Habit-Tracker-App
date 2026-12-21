@@ -1,5 +1,7 @@
 import { useLayoutEffect } from 'react'
-import { Outlet, useLocation } from 'react-router'
+import { Outlet, useLocation, useMatch } from 'react-router'
+import { useAddTask } from '../features/tasks/useAddTask'
+import { Fab } from '../ui/Fab'
 import { GlassTabBar } from '../ui/GlassTabBar'
 import { SideNav } from '../ui/SideNav'
 import { useMediaQuery } from './useMediaQuery'
@@ -13,6 +15,9 @@ export interface ShellProps {
 export function Shell({ tabBar = true }: ShellProps) {
   const wide = useMediaQuery('(min-width: 1024px)')
   const { pathname } = useLocation()
+  const addTask = useAddTask()
+  const inToday = useMatch('/')
+  const inTasks = useMatch('/tarefas')
 
   useLayoutEffect(() => {
     document.documentElement.scrollTop = 0
@@ -22,7 +27,7 @@ export function Shell({ tabBar = true }: ShellProps) {
     <div className="lm-root app-shell">
       {wide ? (
         <div className="app-side">
-          <SideNav />
+          <SideNav onAdd={addTask} />
         </div>
       ) : null}
       <main className="app-main">
@@ -31,6 +36,7 @@ export function Shell({ tabBar = true }: ShellProps) {
       {!wide && tabBar ? (
         <div className="app-tabbar">
           <GlassTabBar />
+          {inToday || inTasks ? <Fab accent className="flex-none" onClick={addTask} /> : null}
         </div>
       ) : null}
     </div>

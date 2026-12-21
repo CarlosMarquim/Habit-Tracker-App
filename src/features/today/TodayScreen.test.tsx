@@ -52,6 +52,7 @@ function abrir(habits: HabitRecord[], done: DoneIndex = new Map(), userId = 'u1'
   banco = done
   const seed = seedHabitos(habits, done, HOJE)
   seed[0] = [['profile'], { id: userId, name: null, theme: 'system' }]
+  seed.push([['tasks'], []])
   return renderApp(
     <Routes>
       <Route index element={<TodayScreen />} />

@@ -51,7 +51,9 @@ body {
   right: var(--space-3);
   bottom: var(--tabbar-bottom);
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 10px;
 }
 .app-side {
   position: fixed;

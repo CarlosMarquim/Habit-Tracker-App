@@ -160,3 +160,12 @@ export function taskToRow(task: Task): TaskRow {
     completed_on: task.completedOn,
   }
 }
+
+/** Só os campos presentes em `patch`: os que faltam não vão para o banco. */
+export function taskPatchToRow(patch: Partial<Pick<Task, 'title' | 'due' | 'completedOn'>>): Partial<TaskRow> {
+  const row: Partial<TaskRow> = {}
+  if (patch.title !== undefined) row.title = patch.title
+  if (patch.due !== undefined) row.due = patch.due
+  if (patch.completedOn !== undefined) row.completed_on = patch.completedOn
+  return row
+}

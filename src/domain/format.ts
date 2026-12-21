@@ -78,6 +78,13 @@ export function dueLabel(due: CalendarDate, today: CalendarDate): string {
   return dayMonth(due, today)
 }
 
+/** Quando a tarefa foi concluída: 'Concluída hoje', 'Concluída ontem', 'Concluída em 12 de dezembro'. */
+export function completedLabel(completedOn: CalendarDate, today: CalendarDate): string {
+  if (completedOn === today) return 'Concluída hoje'
+  if (diffDays(today, completedOn) === 1) return 'Concluída ontem'
+  return `Concluída em ${dayMonth(completedOn, today)}`
+}
+
 /** Vírgula como separador, até 2 casas. */
 export function formatNumber(n: number): string {
   return String(Math.round(n * 100) / 100).replace('.', ',')

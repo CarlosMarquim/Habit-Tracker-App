@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Task } from '../domain/tasks'
 import { fetchAll } from './fetchAll'
-import { taskFromRow, taskToRow } from './mappers'
+import { taskFromRow, taskPatchToRow, taskToRow } from './mappers'
 import type { TaskRow } from './rows'
 
 export async function listTasks(db: SupabaseClient): Promise<Task[]> {
@@ -16,8 +16,18 @@ export async function listTasks(db: SupabaseClient): Promise<Task[]> {
   return rows.map(taskFromRow)
 }
 
+/** Os campos que mudam depois de a tarefa existir. */
+export type TaskPatch = Partial<Pick<Task, 'title' | 'due' | 'completedOn'>>
+
+/** Cria a tarefa. Repetir com o mesmo id não cria outra. */
 export async function saveTask(db: SupabaseClient, task: Task): Promise<void> {
   const { error } = await db.from('tasks').upsert(taskToRow(task))
+  if (error) throw error
+}
+
+/** Grava só os campos que vieram. Se a tarefa já foi apagada em outro aparelho, não a traz de volta. */
+export async function updateTask(db: SupabaseClient, id: string, patch: TaskPatch): Promise<void> {
+  const { error } = await db.from('tasks').update(taskPatchToRow(patch)).eq('id', id)
   if (error) throw error
 }
 

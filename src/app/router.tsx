@@ -2,6 +2,8 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router'
 import { signOut } from '../auth/auth'
 import { supabase } from '../data/supabase'
 import { HabitsScreen } from '../features/habits/HabitsScreen'
+import { AddTaskProvider } from '../features/tasks/AddTaskProvider'
+import { TasksScreen } from '../features/tasks/TasksScreen'
 import { TodayScreen } from '../features/today/TodayScreen'
 import { EmptyState } from '../ui/EmptyState'
 import type { IconName } from '../ui/Icon'
@@ -11,22 +13,24 @@ import { useToast } from './useToast'
 
 export function AppRoutes() {
   return (
-    <Routes>
-      <Route element={<Shell />}>
-        <Route index element={<TodayScreen />} />
-        <Route path="tarefas" element={<Placeholder title="Tarefas" icon="tarefas" text="Suas tarefas vão aparecer aqui." />} />
-        <Route path="habitos" element={<HabitsScreen />} />
-        <Route path="agenda" element={<Placeholder title="Agenda" icon="agenda" text="Sua semana vai aparecer aqui." />} />
-        <Route path="agenda/rotina" element={<Placeholder title="Rotina base" icon="repetir" text="Sua rotina vai aparecer aqui." backTo="/agenda" />} />
-        <Route path="agenda/tipos" element={<Placeholder title="Tipos de bloco" icon="agenda" text="Seus tipos de bloco vão aparecer aqui." backTo="/agenda" />} />
-        <Route path="metas" element={<Placeholder title="Metas" icon="metas" text="Suas metas vão aparecer aqui." />} />
-      </Route>
-      <Route element={<Shell tabBar={false} />}>
-        <Route path="ajustes" element={<SettingsPlaceholder />} />
-        <Route path="comecar" element={<Placeholder title="Começar" icon="fogo" text="Seus primeiros passos vão aparecer aqui." backTo="/" />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <AddTaskProvider>
+      <Routes>
+        <Route element={<Shell />}>
+          <Route index element={<TodayScreen />} />
+          <Route path="tarefas" element={<TasksScreen />} />
+          <Route path="habitos" element={<HabitsScreen />} />
+          <Route path="agenda" element={<Placeholder title="Agenda" icon="agenda" text="Sua semana vai aparecer aqui." />} />
+          <Route path="agenda/rotina" element={<Placeholder title="Rotina base" icon="repetir" text="Sua rotina vai aparecer aqui." backTo="/agenda" />} />
+          <Route path="agenda/tipos" element={<Placeholder title="Tipos de bloco" icon="agenda" text="Seus tipos de bloco vão aparecer aqui." backTo="/agenda" />} />
+          <Route path="metas" element={<Placeholder title="Metas" icon="metas" text="Suas metas vão aparecer aqui." />} />
+        </Route>
+        <Route element={<Shell tabBar={false} />}>
+          <Route path="ajustes" element={<SettingsPlaceholder />} />
+          <Route path="comecar" element={<Placeholder title="Começar" icon="fogo" text="Seus primeiros passos vão aparecer aqui." backTo="/" />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </AddTaskProvider>
   )
 }
 

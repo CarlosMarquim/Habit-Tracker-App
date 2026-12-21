@@ -32,12 +32,13 @@ describe('Shell', () => {
     expect(screen.getByRole('link', { name: 'Metas' })).toHaveAttribute('aria-current', 'page')
   })
 
-  it('na tela larga usa o menu lateral, com Ajustes e ainda sem o botão de anotar', () => {
+  it('na tela larga usa o menu lateral, com Ajustes e o botão que abre a folha de anotar', async () => {
     telaLarga()
     renderApp(<AppRoutes />)
     expect(screen.getAllByRole('navigation')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', '/ajustes')
-    expect(screen.queryByRole('button', { name: 'Anotar tarefa' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Anotar tarefa' }))
+    expect(screen.getByRole('dialog', { name: 'Nova tarefa' })).toBeInTheDocument()
   })
 
   it('no celular, Ajustes abre pelo ícone de Hoje, sem barra de abas, e Voltar volta para Hoje', async () => {

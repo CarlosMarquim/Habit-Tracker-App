@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Task } from '../domain/tasks'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
-import { deleteTask, listTasks, saveTask } from './tasks'
+import { deleteTask, listTasks, saveTask, updateTask } from './tasks'
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -41,12 +41,31 @@ describe('tarefas (banco real)', () => {
     const task = makeTask()
     await saveTask(a.db, task)
 
-    await saveTask(a.db, { ...task, completedOn: '2026-12-20' })
+    await updateTask(a.db, task.id, { completedOn: '2026-12-20' })
     expect((await listTasks(a.db))[0].completedOn).toBe('2026-12-20')
 
+    await updateTask(a.db, task.id, { completedOn: null })
+    expect(await listTasks(a.db)).toEqual([task])
+  })
+
+  it('atualizar muda só os campos enviados e não recria tarefa apagada', async () => {
+    const task = makeTask({ due: '2026-12-25' })
     await saveTask(a.db, task)
-    expect((await listTasks(a.db))[0].completedOn).toBeNull()
-    expect(await listTasks(a.db)).toHaveLength(1)
+    await updateTask(a.db, task.id, { completedOn: '2026-12-20' })
+    await updateTask(a.db, task.id, { title: 'Outro título' })
+    await updateTask(a.db, task.id, { due: null })
+    expect(await listTasks(a.db)).toEqual([{ ...task, title: 'Outro título', due: null, completedOn: '2026-12-20' }])
+
+    await deleteTask(a.db, task.id)
+    await updateTask(a.db, task.id, { completedOn: null })
+    expect(await listTasks(a.db)).toEqual([])
+  })
+
+  it('criar de novo com o mesmo id não duplica', async () => {
+    const task = makeTask()
+    await saveTask(a.db, task)
+    await saveTask(a.db, { ...task, title: 'Corrigida' })
+    expect(await listTasks(a.db)).toEqual([{ ...task, title: 'Corrigida' }])
   })
 
   it('lista por hora de criação e apaga uma tarefa', async () => {
