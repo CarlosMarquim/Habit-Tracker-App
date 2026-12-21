@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  blocksForWeek, canEditWeek, currentBlock, isValidBlockTime, materializeWeek, needsOwnCopy, repeatWeek,
-  setBlockDone, weeksAffectedByBaseChange, type BaseBlock, type StoredWeek,
+  blocksForWeek, canEditWeek, canRepeatWeek, shouldCopyWeek, weeksToOfferRedo, currentBlock, isValidBlockTime, materializeWeek, needsOwnCopy, repeatWeek,
+  setBlockDone, weeksAffectedByBaseChange, type BaseBlock, type StoredWeek, type WeekBlock,
 } from './agenda'
 
 const base: BaseBlock[] = [
@@ -77,5 +77,34 @@ describe('agenda', () => {
 
   it('sem rotina base, a semana fica vazia', () => {
     expect(materializeWeek('2026-12-21', [])).toEqual([])
+  })
+})
+
+describe('cópia e refazer a semana', () => {
+  const block = (done = false): WeekBlock =>
+    ({ id: 'b', date: '2026-12-21', start: '08:00', end: '09:00', typeId: 'uni', detail: null, done, actualMinutes: done ? 60 : null, origin: 'base' })
+
+  it('só copia a semana atual ou passada, e só com rotina', () => {
+    expect(shouldCopyWeek('2026-12-21', '2026-12-21', [], null)).toBe(false)
+    expect(shouldCopyWeek('2026-12-21', '2026-12-21', base, null)).toBe(true)
+    expect(shouldCopyWeek('2026-12-28', '2026-12-21', base, null)).toBe(false)
+    expect(shouldCopyWeek('2026-12-21', '2026-12-21', base, stored('2026-12-21'))).toBe(false)
+  })
+
+  it('oferece refazer as futuras e a atual sem bloco feito, nunca as passadas', () => {
+    const atual = { weekStart: '2026-12-21', blocks: [block()] }
+    const atualComFeito = { weekStart: '2026-12-21', blocks: [block(true)] }
+    const futura = stored('2026-12-28')
+    const passada = stored('2026-12-14')
+    expect(weeksToOfferRedo([futura, atual, passada], '2026-12-23')).toEqual(['2026-12-21', '2026-12-28'])
+    expect(weeksToOfferRedo([atualComFeito, passada], '2026-12-23')).toEqual([])
+    expect(weeksToOfferRedo([], '2026-12-23')).toEqual([])
+  })
+
+  it('só repete a semana passada se ela tem blocos e a atual não tem feito', () => {
+    expect(canRepeatWeek([block()], [block(true)])).toBe(false)
+    expect(canRepeatWeek([], [block()])).toBe(false)
+    expect(canRepeatWeek([block()], [block()])).toBe(true)
+    expect(canRepeatWeek([block()], [])).toBe(true)
   })
 })

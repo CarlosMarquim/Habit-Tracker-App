@@ -1,4 +1,4 @@
-import { addDays, type CalendarDate } from './dates'
+import { addDays, diffDays, monthDays, type CalendarDate } from './dates'
 
 /** `end` é exclusivo: no dia do arquivamento o hábito já não conta. */
 export interface ActivityPeriod { start: CalendarDate; end: CalendarDate | null }
@@ -65,4 +65,31 @@ export function unarchiveHabit(habit: Habit, on: CalendarDate): Habit {
     return { ...habit, periods: [...habit.periods.slice(0, -1), { start: last.start, end: null }] }
   }
   return { ...habit, periods: [...habit.periods, { start: on, end: null }] }
+}
+
+/** Dia número N desde o primeiro hábito; não zera ao arquivar. 0 sem hábitos. */
+export function caveDay(habits: Habit[], today: CalendarDate): number {
+  const first = firstDay(habits)
+  return first === null ? 0 : diffDays(today, first) + 1
+}
+
+/** Dias feitos sobre dias em que o hábito contou no mês, até hoje. Hoje só entra se estiver marcado. */
+export function monthTally(habit: Habit, done: DoneIndex, today: CalendarDate): { done: number; counted: number } {
+  const [year, month] = today.split('-').map(Number)
+  let doneDays = 0
+  let counted = 0
+  for (const day of monthDays(year, month)) {
+    if (day > today) break
+    const marked = isDone(done, habit.id, day)
+    if (day === today && !marked) continue
+    if (countedHabits([habit], day, done).length === 0) continue
+    counted += 1
+    if (marked) doneDays += 1
+  }
+  return { done: doneDays, counted }
+}
+
+/** Hábitos que contam na data e não foram feitos. */
+export function unmarkedOn(habits: Habit[], done: DoneIndex, date: CalendarDate): Habit[] {
+  return countedHabits(habits, date, done).filter((habit) => !isDone(done, habit.id, date))
 }

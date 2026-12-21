@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { WeekBlock } from './agenda'
-import { canLinkTo, carryOver, pendingGoals, periodKey, weeklyAutoProgress, type Goal } from './goals'
+import { canLinkTo, carryCandidates, carryOver, pendingGoals, periodDays, periodKey, periodsOverlap, shiftPeriod, weeklyAutoProgress, type Goal } from './goals'
 
 const block = (id: string, typeId: string, date: string, start: string, end: string, actual: number | null): WeekBlock =>
   ({ id, typeId, date, start, end, detail: null, done: actual !== null, actualMinutes: actual, origin: 'base' })
@@ -53,10 +53,55 @@ describe('metas', () => {
       goal({ id: 'g5', period: '2026-12-21', kind: 'check', done: false, linkedTypeIds: [], autoMode: null }),
     ]
     expect(pendingGoals(goals, 'week', '2026-12-14').map((g) => g.id)).toEqual(['g2', 'g3'])
-    expect(carryOver(goals[2], '2026-12-21', 'n1')).toMatchObject({ id: 'n1', period: '2026-12-21', manualProgress: 0, done: false, title: 'Estudar 10 h' })
+    expect(carryOver(goals[2], '2026-12-21', 'n1', null)).toMatchObject({ id: 'n1', period: '2026-12-21', manualProgress: 0, done: false, title: 'Estudar 10 h' })
   })
 
   it('sem blocos, a meta automática fica zerada e avisa', () => {
     expect(weeklyAutoProgress(goal({}), [], '2026-12-23')).toEqual({ done: 0, planned: 0, shortfall: true })
+  })
+})
+
+describe('períodos e metas trazidas', () => {
+  const december = goal({ id: 'dez', layer: 'month', period: '2026-12', title: 'Dezembro', linkedTypeIds: [], autoMode: null })
+  const weekGoal = goal({ id: 'sem', period: '2026-12-28', parentId: 'dez', linkedTypeIds: ['study', 'train'] })
+
+  it('dá o primeiro e o último dia do período', () => {
+    expect(periodDays('week', '2026-12-28')).toEqual({ from: '2026-12-28', to: '2027-01-03' })
+    expect(periodDays('month', '2026-02')).toEqual({ from: '2026-02-01', to: '2026-02-28' })
+    expect(periodDays('year', '2026')).toEqual({ from: '2026-01-01', to: '2026-12-31' })
+  })
+
+  it('anda para o período seguinte e para o anterior', () => {
+    expect(shiftPeriod('month', '2026-12', 1)).toBe('2027-01')
+    expect(shiftPeriod('month', '2026-01', -1)).toBe('2025-12')
+    expect(shiftPeriod('week', '2026-12-28', 1)).toBe('2027-01-04')
+    expect(shiftPeriod('year', '2026', 1)).toBe('2027')
+  })
+
+  it('diz se dois períodos se tocam', () => {
+    expect(periodsOverlap('week', '2026-12-28', 'month', '2027-01')).toBe(true)
+    expect(periodsOverlap('week', '2026-12-28', 'month', '2026-12')).toBe(true)
+    expect(periodsOverlap('week', '2026-12-28', 'year', '2027')).toBe(true)
+    expect(periodsOverlap('week', '2026-12-21', 'month', '2027-01')).toBe(false)
+  })
+
+  it('mantém a meta-mãe só se o período dela ainda cobre o novo', () => {
+    expect(carryOver(weekGoal, '2027-01-04', 'n', december).parentId).toBeNull()
+    expect(carryOver(weekGoal, '2026-12-28', 'n', december).parentId).toBe('dez')
+    expect(carryOver(weekGoal, '2026-12-28', 'n', null).parentId).toBeNull()
+    expect(carryOver(weekGoal, '2026-12-28', 'n', { ...december, id: 'outra' }).parentId).toBeNull()
+  })
+
+  it('a cópia não divide a lista de tipos com a original', () => {
+    const copy = carryOver(weekGoal, '2026-12-28', 'n', december)
+    expect(copy.linkedTypeIds).toEqual(['study', 'train'])
+    expect(copy.linkedTypeIds).not.toBe(weekGoal.linkedTypeIds)
+  })
+
+  it('não oferece de novo a meta cujo título já existe no período', () => {
+    const ler = goal({ id: 'ler', title: 'Ler' })
+    const estudar = goal({ id: 'est', title: 'Estudar' })
+    expect(carryCandidates([ler, estudar], [{ ...ler, id: 'x' }])).toEqual([estudar])
+    expect(carryCandidates([ler], [])).toEqual([ler])
   })
 })

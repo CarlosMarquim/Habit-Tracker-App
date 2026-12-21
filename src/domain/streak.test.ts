@@ -121,9 +121,15 @@ describe('foguinho', () => {
     expect(run(five, sixDays, '2026-12-13')).toMatchObject({ current: 6, milestoneToday: null })
   })
 
+  it('avisa o marco de 180 dias', () => {
+    const three = ['a', 'b', 'c'].map((id) => h(id, ['2026-01-01', null]))
+    const days = Object.fromEntries(eachDay('2026-01-01', '2026-06-29').map((d) => [d, THREE]))
+    expect(computeStreak(three, doneIdx(days), '2026-06-29')).toMatchObject({ current: 180, milestoneToday: 180 })
+  })
+
   it('aguenta 2 anos de histórico', () => {
     const three = ['a', 'b', 'c'].map((id) => h(id, ['2025-01-01', null]))
     const days = Object.fromEntries(eachDay('2025-01-01', '2026-12-31').map((d) => [d, ['a', 'b', 'c']]))
-    expect(computeStreak(three, doneIdx(days), '2026-12-31')).toMatchObject({ current: 730, milestoneToday: null })
+    expect(computeStreak(three, doneIdx(days), '2026-12-31')).toMatchObject({ current: 730, milestoneToday: 730 })
   })
 })

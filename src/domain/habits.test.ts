@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  archiveHabit, canDeleteHabit, canEditDay, canToggleHabit, countedHabits, firstDay, isActiveOn, unarchiveHabit, type Habit,
+  archiveHabit, canDeleteHabit, caveDay, monthTally, unmarkedOn, canEditDay, canToggleHabit, countedHabits, firstDay, isActiveOn, unarchiveHabit, type Habit,
 } from './habits'
 import { doneIdx, h } from './test-helpers'
 
@@ -63,5 +63,33 @@ describe('hábitos', () => {
     expect(canToggleHabit(novo, '2026-12-09', '2026-12-10')).toBe(false)
     expect(canToggleHabit(arquivadoHoje, '2026-12-10', '2026-12-10')).toBe(false)
     expect(canToggleHabit(a, '2026-12-08', '2026-12-10')).toBe(false)
+  })
+})
+
+describe('dia na caverna, total do mês e pendentes', () => {
+  it('conta os dias desde o primeiro hábito, sem zerar ao arquivar', () => {
+    expect(caveDay([h('a', ['2026-12-01', null])], '2026-12-18')).toBe(18)
+    expect(caveDay([h('a', ['2026-12-01', '2026-12-05'])], '2026-12-18')).toBe(18)
+    expect(caveDay([], '2026-12-18')).toBe(0)
+  })
+
+  it('total do mês: hoje só entra se estiver marcado, e o dia da criação sem marca não conta', () => {
+    const a = h('a', ['2026-12-10', null])
+    const done = doneIdx({ '2026-12-11': ['a'], '2026-12-12': ['a'] })
+    expect(monthTally(a, done, '2026-12-13')).toEqual({ done: 2, counted: 2 })
+    expect(monthTally(a, doneIdx({ ...Object.fromEntries([['2026-12-11', ['a']], ['2026-12-13', ['a']]]) }), '2026-12-13'))
+      .toEqual({ done: 2, counted: 3 })
+  })
+
+  it('total do mês: só olha o mês de hoje e hábito sem dias dá zero', () => {
+    const a = h('a', ['2026-11-20', null])
+    expect(monthTally(a, doneIdx({ '2026-11-25': ['a'], '2026-12-01': ['a'] }), '2026-12-02')).toEqual({ done: 1, counted: 1 })
+    expect(monthTally(h('b', ['2026-12-13', null]), doneIdx({}), '2026-12-13')).toEqual({ done: 0, counted: 0 })
+  })
+
+  it('lista os hábitos que contam no dia e não foram feitos', () => {
+    const habits = [h('a', ['2026-12-01', null]), h('b', ['2026-12-01', null]), h('novo', ['2026-12-13', null]), h('velho', ['2026-12-01', '2026-12-10'])]
+    expect(ids(unmarkedOn(habits, doneIdx({ '2026-12-13': ['a'] }), '2026-12-13'))).toEqual(['b'])
+    expect(ids(unmarkedOn(habits, doneIdx({ '2026-12-13': ['novo'] }), '2026-12-13'))).toEqual(['a', 'b'])
   })
 })

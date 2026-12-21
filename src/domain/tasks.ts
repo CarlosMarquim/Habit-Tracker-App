@@ -8,6 +8,11 @@ export interface Task {
   completedOn: CalendarDate | null
 }
 
+/** A segunda-feira seguinte; numa segunda, a próxima. */
+export function nextMonday(today: CalendarDate): CalendarDate {
+  return addDays(weekStart(today), 7)
+}
+
 export type TaskGroup = 'overdue' | 'today' | 'tomorrow' | 'thisWeek' | 'later' | 'noDate' | 'done'
 
 export const TASK_GROUP_ORDER: TaskGroup[] = ['overdue', 'today', 'tomorrow', 'thisWeek', 'later', 'noDate', 'done']

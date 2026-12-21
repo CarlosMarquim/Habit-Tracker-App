@@ -1,5 +1,5 @@
 import { blockMinutes, type WeekBlock } from './agenda'
-import { weekStart, type CalendarDate } from './dates'
+import { addDays, monthDays, weekStart, type CalendarDate } from './dates'
 
 export type GoalLayer = 'year' | 'month' | 'week'
 
@@ -77,6 +77,49 @@ export function pendingGoals(
   )
 }
 
-export function carryOver(goal: Goal, newPeriod: string, newId: string): Goal {
-  return { ...goal, id: newId, period: newPeriod, done: false, manualProgress: 0 }
+/** Primeiro e último dia do período. */
+export function periodDays(layer: GoalLayer, period: string): { from: CalendarDate; to: CalendarDate } {
+  if (layer === 'week') return { from: period, to: addDays(period, 6) }
+  if (layer === 'year') return { from: `${period}-01-01`, to: `${period}-12-31` }
+  const [year, month] = period.split('-').map(Number)
+  const days = monthDays(year, month)
+  return { from: days[0], to: days[days.length - 1] }
+}
+
+/** O período `by` posições adiante (ou atrás, se negativo). */
+export function shiftPeriod(layer: GoalLayer, period: string, by: number): string {
+  if (layer === 'week') return addDays(period, 7 * by)
+  if (layer === 'year') return String(Number(period) + by)
+  const [year, month] = period.split('-').map(Number)
+  const index = year * 12 + (month - 1) + by
+  return `${Math.floor(index / 12)}-${String((index % 12) + 1).padStart(2, '0')}`
+}
+
+export function periodsOverlap(aLayer: GoalLayer, aPeriod: string, bLayer: GoalLayer, bPeriod: string): boolean {
+  const a = periodDays(aLayer, aPeriod)
+  const b = periodDays(bLayer, bPeriod)
+  return a.from <= b.to && b.from <= a.to
+}
+
+/** Metas pendentes que ainda não existem (pelo título) no período atual. */
+export function carryCandidates(pending: Goal[], current: Goal[]): Goal[] {
+  const titles = new Set(current.map((g) => g.title))
+  return pending.filter((g) => !titles.has(g.title))
+}
+
+/** Copia a meta para um novo período. A meta-mãe só continua se ainda cobrir o novo período. */
+export function carryOver(goal: Goal, newPeriod: string, newId: string, parent: Goal | null): Goal {
+  const keepParent =
+    parent !== null &&
+    parent.id === goal.parentId &&
+    periodsOverlap(goal.layer, newPeriod, parent.layer, parent.period)
+  return {
+    ...goal,
+    id: newId,
+    period: newPeriod,
+    done: false,
+    manualProgress: 0,
+    parentId: keepParent ? parent.id : null,
+    linkedTypeIds: [...goal.linkedTypeIds],
+  }
 }

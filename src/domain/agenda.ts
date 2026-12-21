@@ -78,6 +78,16 @@ export function needsOwnCopy(weekStartDate: CalendarDate, today: CalendarDate, s
   return !stored && weekStartDate <= weekStart(today)
 }
 
+/** Cria a cópia própria da semana: só atual ou passada, ainda sem cópia, e com rotina para copiar. */
+export function shouldCopyWeek(
+  weekStartDate: CalendarDate,
+  today: CalendarDate,
+  base: BaseBlock[],
+  stored?: StoredWeek | null,
+): boolean {
+  return base.length > 0 && needsOwnCopy(weekStartDate, today, stored)
+}
+
 export function canEditWeek(weekStartDate: CalendarDate, today: CalendarDate): boolean {
   return weekStartDate >= weekStart(today)
 }
@@ -113,4 +123,18 @@ export function currentBlock(blocks: WeekBlock[], date: CalendarDate, now: Time)
   const running = blocks.filter((b) => b.date === date && b.start <= now && now < b.end)
   if (running.length === 0) return null
   return running.reduce((latest, b) => (b.start >= latest.start ? b : latest))
+}
+
+/** Semanas que o aviso de rotina nova oferece refazer: as futuras guardadas e a atual, se nada nela foi feito. */
+export function weeksToOfferRedo(stored: StoredWeek[], today: CalendarDate): CalendarDate[] {
+  const current = weekStart(today)
+  return stored
+    .filter((w) => w.weekStart > current || (w.weekStart === current && !w.blocks.some((b) => b.done)))
+    .map((w) => w.weekStart)
+    .sort()
+}
+
+/** "Repetir semana passada": a anterior tem blocos e a atual não tem nenhum feito. */
+export function canRepeatWeek(previous: WeekBlock[], current: WeekBlock[]): boolean {
+  return previous.length > 0 && !current.some((b) => b.done)
 }

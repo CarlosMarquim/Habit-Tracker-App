@@ -1,7 +1,7 @@
 import { eachDay, addDays, weekStart, type CalendarDate } from './dates'
 import { countedHabits, firstDay, isDone, type DoneIndex, type Habit } from './habits'
 
-export const MILESTONES = [7, 30, 100, 365] as const
+export const MILESTONES = [7, 30, 100, 180, 365, 730] as const
 export type DayStatus = 'lit' | 'frozen' | 'out' | 'neutral'
 
 /** Quantos hábitos podem faltar para o dia acender. */

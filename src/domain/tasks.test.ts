@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupTasks, taskGroup, urgentTasks, type Task } from './tasks'
+import { groupTasks, nextMonday, taskGroup, urgentTasks, type Task } from './tasks'
 
 const task = (id: string, due: string | null, over: Partial<Task> = {}): Task =>
   ({ id, title: id, due, createdAt: '2026-12-20T10:00:00Z', completedOn: null, ...over })
@@ -44,5 +44,13 @@ describe('tarefas', () => {
   it('sem tarefas, todos os grupos ficam vazios', () => {
     expect(Object.values(groupTasks([], WED)).every((g) => g.length === 0)).toBe(true)
     expect(urgentTasks([], WED)).toEqual([])
+  })
+})
+
+describe('próxima segunda', () => {
+  it('é sempre depois de hoje', () => {
+    expect(nextMonday('2026-12-21')).toBe('2026-12-28')
+    expect(nextMonday('2026-12-20')).toBe('2026-12-21')
+    expect(nextMonday('2026-12-23')).toBe('2026-12-28')
   })
 })
