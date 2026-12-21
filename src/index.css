@@ -8,3 +8,10 @@ body {
   background: var(--bg);
   font-family: var(--font-sans);
 }
+
+/* A ação à direita de uma linha de lista nunca encolhe, mesmo com título comprido */
+.lm-item__trailing {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
