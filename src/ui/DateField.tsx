@@ -53,7 +53,7 @@ export function DateField({ value, today, onChange, label = 'Prazo', disabled, o
           {customDate ? dayAndMonth(customDate) : 'Escolher dia'}
         </button>
       </div>
-      {open ? (
+      {open && !disabled ? (
         <Calendar
           value={value}
           today={today}

@@ -30,7 +30,7 @@ export function useTaskActions(): TaskActions {
     scope: SCOPE,
     mutate: (task) => saveTask(supabase, task),
     apply: (queryClient, task) =>
-      queryClient.setQueryData<Task[]>(['tasks'], (list) => list && [...list.filter((t) => t.id !== task.id), task]),
+      queryClient.setQueryData<Task[]>(['tasks'], (list) => (list?.some((t) => t.id === task.id) ? list : list && [...list, task])),
     keys: KEYS,
   })
 

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
@@ -29,7 +29,7 @@ const todas = [
 /** Banco de mentira: grava e relê, com as mesmas regras do de verdade. */
 let banco: Task[]
 const gravar = async (_db: unknown, task: Task) => {
-  banco = [...banco.filter((t) => t.id !== task.id), task]
+  if (!banco.some((t) => t.id === task.id)) banco = [...banco, task]
 }
 const mudar: typeof updateTask = async (_db, id, patch) => {
   banco = banco.map((t) => (t.id === id ? { ...t, ...patch } : t))
@@ -155,6 +155,33 @@ describe('concluir', () => {
     expect(screen.getByText('Comprar whey')).toBeInTheDocument()
   })
 
+  it('concluir, desfazer e concluir de novo termina concluída', async () => {
+    const resposta = espera()
+    vi.mocked(updateTask).mockImplementationOnce(async (...args) => {
+      await resposta.promise
+      return mudar(...args)
+    })
+    abrir(uma)
+    await concluir('Lista 4')
+    await userEvent.click(botao('Desfazer'))
+    await concluir('Lista 4')
+    await resposta.ok()
+    await waitFor(() => expect(updateTask).toHaveBeenCalledTimes(3))
+    expect(vi.mocked(updateTask).mock.calls.map(([, , patch]) => patch.completedOn)).toEqual([HOJE, null, HOJE])
+    await waitFor(() => expect(banco[0].completedOn).toBe(HOJE))
+    expect(botao('Concluídas · 1')).toBeInTheDocument()
+  })
+
+  it('na virada do dia os grupos mudam e concluir usa o dia novo', async () => {
+    abrir(todas)
+    vi.setSystemTime(new Date(2026, 11, 19, 0, 1))
+    fireEvent(document, new Event('visibilitychange'))
+    expect(within(grupo('Ficaram para trás')).getByText('Lista 4')).toBeInTheDocument()
+    expect(within(grupo('Hoje')).getByText('Comprar whey')).toBeInTheDocument()
+    await concluir('Comprar whey')
+    expect(updateTask).toHaveBeenCalledWith(expect.anything(), 'a', { completedOn: '2026-12-19' })
+  })
+
   it('Desfazer vale mesmo depois de trocar de aba', async () => {
     abrir(uma)
     await concluir('Lista 4')
@@ -217,13 +244,35 @@ describe('anotar', () => {
     await respostas[1].falha()
     expect(folha('Editar tarefa')).toBeInTheDocument()
     expect(folha('Nova tarefa')).toBeNull()
-    await userEvent.click(botao('Fechar'))
+    await userEvent.click(botao('Cancelar'))
 
     for (const texto of ['Primeira', 'Segunda', '']) {
       await userEvent.click(botao('Anotar tarefa'))
       expect(titulo()).toHaveValue(texto)
       await userEvent.click(botao('Fechar'))
     }
+  })
+
+  it('rascunho em espera que o banco já tem é descartado, sem recriar a tarefa', async () => {
+    const respostas = [espera(), espera()]
+    vi.mocked(saveTask)
+      .mockImplementationOnce(async (db, task) => {
+        await gravar(db, task) // gravou, mas a resposta se perdeu
+        return respostas[0].promise
+      })
+      .mockReturnValueOnce(respostas[1].promise)
+    abrir(uma)
+    for (const texto of ['Gravada', 'Perdida']) {
+      await userEvent.click(botao('Anotar tarefa'))
+      await userEvent.type(titulo(), `${texto}{Enter}`)
+    }
+    await userEvent.click(botao('Editar Lista 4'))
+    await respostas[0].falha()
+    await respostas[1].falha()
+    await userEvent.click(botao('Cancelar'))
+    expect(await screen.findByText('Gravada')).toBeInTheDocument()
+    await userEvent.click(botao('Anotar tarefa'))
+    expect(titulo()).toHaveValue('Perdida')
   })
 
   it('falhas seguidas com a folha fechada guardam os dois textos', async () => {
@@ -256,8 +305,9 @@ describe('editar e apagar', () => {
     await userEvent.click(botao('Salvar'))
     expect(updateTask).toHaveBeenCalledWith(expect.anything(), 't1', { due: '2026-12-19' })
     expect(botao('Salvando...')).toBeDisabled()
-    await userEvent.type(titulo(), '{Enter}')
-    expect(updateTask).toHaveBeenCalledTimes(1)
+    expect(titulo()).toBeDisabled()
+    expect(botao('Amanhã')).toBeDisabled()
+    expect(folha('Editar tarefa')).toHaveFocus()
     await resposta.ok()
     expect(folha('Editar tarefa')).toBeNull()
   })
@@ -270,7 +320,7 @@ describe('editar e apagar', () => {
     expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
     expect(titulo()).toHaveValue('Lista 4 de Cálculo')
     expect(botao('Salvar')).toBeEnabled()
-    await userEvent.click(botao('Fechar'))
+    await userEvent.click(botao('Cancelar'))
     await concluir('Lista 4')
     await waitFor(() => expect(banco).toEqual([{ ...uma[0], completedOn: HOJE }]))
   })
@@ -281,12 +331,44 @@ describe('editar e apagar', () => {
     abrir(uma)
     await userEvent.click(botao('Editar Lista 4'))
     await userEvent.type(titulo(), ' de Cálculo{Enter}')
-    await userEvent.click(botao('Fechar'))
+    await userEvent.click(botao('Cancelar'))
     expect(folha('Editar tarefa')).toBeNull()
     await resposta.falha()
     await userEvent.click(await screen.findByRole('button', { name: 'Editar Lista 4' }))
     expect(titulo()).toHaveValue('Lista 4 de Cálculo')
     await userEvent.click(botao('Salvar'))
+    await waitFor(() => expect(banco[0].title).toBe('Lista 4 de Cálculo'))
+  })
+
+  it('reabrir com a gravação pendente e salvar depois da falha grava de novo', async () => {
+    const resposta = espera()
+    vi.mocked(updateTask).mockReturnValueOnce(resposta.promise)
+    abrir(uma)
+    await userEvent.click(botao('Editar Lista 4'))
+    await userEvent.type(titulo(), ' de Cálculo{Enter}')
+    await userEvent.click(botao('Cancelar'))
+    await userEvent.click(botao('Editar Lista 4 de Cálculo'))
+    await resposta.falha()
+    expect(titulo()).toHaveValue('Lista 4 de Cálculo')
+    await userEvent.type(titulo(), ' II{Enter}')
+    await waitFor(() => expect(banco[0].title).toBe('Lista 4 de Cálculo II'))
+    expect(folha('Editar tarefa')).toBeNull()
+    // o texto que tinha falhado já não vale
+    await userEvent.click(botao('Editar Lista 4 de Cálculo II'))
+    expect(titulo()).toHaveValue('Lista 4 de Cálculo II')
+  })
+
+  it('reabrir com a gravação pendente e tocar Salvar sem mexer também grava de novo', async () => {
+    const resposta = espera()
+    vi.mocked(updateTask).mockReturnValueOnce(resposta.promise)
+    abrir(uma)
+    await userEvent.click(botao('Editar Lista 4'))
+    await userEvent.type(titulo(), ' de Cálculo{Enter}')
+    await userEvent.click(botao('Cancelar'))
+    await userEvent.click(botao('Editar Lista 4 de Cálculo'))
+    await resposta.falha()
+    await userEvent.click(botao('Salvar'))
+    expect(updateTask).toHaveBeenCalledTimes(2)
     await waitFor(() => expect(banco[0].title).toBe('Lista 4 de Cálculo'))
   })
 
@@ -296,7 +378,7 @@ describe('editar e apagar', () => {
     abrir(todas)
     await userEvent.click(botao('Editar Lista 4'))
     await userEvent.type(titulo(), '!{Enter}')
-    await userEvent.click(botao('Fechar'))
+    await userEvent.click(botao('Cancelar'))
     await userEvent.click(botao('Editar Comprar whey'))
     await resposta.ok()
     expect(titulo()).toHaveValue('Comprar whey')
@@ -337,10 +419,11 @@ describe('editar e apagar', () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Apagar tarefa' }))
     expect(botao('Apagando...')).toBeDisabled()
     expect(botao('Salvar')).toBeDisabled()
-    expect(botao('Fechar')).toBeEnabled()
+    expect(botao('Cancelar')).toBeEnabled()
+    await waitFor(() => expect(folha('Editar tarefa')).toHaveFocus())
     await resposta.falha()
     expect(titulo()).toHaveValue('Lista 4!')
-    await userEvent.click(botao('Fechar'))
+    await userEvent.click(botao('Cancelar'))
     expect(screen.getByText('Lista 4')).toBeInTheDocument()
   })
 })

@@ -12,7 +12,10 @@ export function useReturnFocus() {
     },
     restore(event: Event) {
       event.preventDefault()
-      opener.current?.focus()
+      const target = opener.current
+      target?.focus()
+      // Quem abriu foi desligado (ex.: "Apagando..."): o foco fica na folha em volta dele.
+      if (target && document.activeElement !== target) target.closest<HTMLElement>('[role="dialog"]')?.focus()
       opener.current = null
     },
   }

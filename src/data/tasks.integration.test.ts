@@ -61,11 +61,12 @@ describe('tarefas (banco real)', () => {
     expect(await listTasks(a.db)).toEqual([])
   })
 
-  it('criar de novo com o mesmo id não duplica', async () => {
+  it('criar de novo com o mesmo id não duplica nem muda a que existe', async () => {
     const task = makeTask()
     await saveTask(a.db, task)
-    await saveTask(a.db, { ...task, title: 'Corrigida' })
-    expect(await listTasks(a.db)).toEqual([{ ...task, title: 'Corrigida' }])
+    await updateTask(a.db, task.id, { completedOn: '2026-12-20' })
+    await saveTask(a.db, { ...task, title: 'Outro' })
+    expect(await listTasks(a.db)).toEqual([{ ...task, completedOn: '2026-12-20' }])
   })
 
   it('lista por hora de criação e apaga uma tarefa', async () => {

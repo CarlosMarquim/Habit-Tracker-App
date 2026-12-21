@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useToday } from '../../app/useToday'
 import type { HabitRecord } from '../../data/records'
 import type { HabitPatch } from '../../data/habits'
@@ -23,14 +23,11 @@ const NAME_MAX = 60
 
 /** Folha de criar e de editar hábito (HabitoCriar, HabitoEditar, HabitoEditarHoje, HabitoApagar). */
 export function HabitSheet({ open, habit, onClose }: HabitSheetProps) {
-  return (
-    <Sheet title={habit ? 'Editar hábito' : 'Novo hábito'} open={open} onClose={onClose}>
-      {open ? <HabitForm key={habit?.id ?? 'novo'} habit={habit} onClose={onClose} /> : null}
-    </Sheet>
-  )
+  return open ? <HabitForm key={habit?.id ?? 'novo'} habit={habit} onClose={onClose} /> : null
 }
 
 function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () => void }) {
+  const formId = useId()
   const today = useToday()
   const { create, update, archive, remove } = useHabitActions()
   const [name, setName] = useState(habit?.name ?? '')
@@ -82,8 +79,16 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
   }
 
   return (
-    <>
+    <Sheet
+      title={habit ? 'Editar hábito' : 'Novo hábito'}
+      open
+      onClose={onClose}
+      saveForm={habit ? formId : undefined}
+      saveLabel={saving ? 'Salvando...' : 'Salvar'}
+      saveDisabled={saving}
+    >
       <form
+        id={formId}
         className="grid gap-4"
         noValidate
         onSubmit={(e) => {
@@ -108,7 +113,7 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
           <IconPicker value={icon} onChange={setIcon} />
         </div>
         <TextField label="Meta (opcional)" value={target} placeholder="Ex.: 15 minutos" autoComplete="off" onChange={setTarget} />
-        <Button type="submit" size="lg" fullWidth disabled={saving}>{habit ? 'Salvar' : 'Criar hábito'}</Button>
+        {habit ? null : <Button type="submit" size="lg" fullWidth disabled={saving}>Criar hábito</Button>}
       </form>
       {habit ? (
         <>
@@ -143,6 +148,6 @@ function HabitForm({ habit, onClose }: { habit: HabitRecord | null; onClose: () 
           ) : null}
         </>
       ) : null}
-    </>
+    </Sheet>
   )
 }

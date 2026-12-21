@@ -57,6 +57,36 @@ describe('Sheet', () => {
   })
 })
 
+describe('Sheet com Salvar no topo', () => {
+  const folha = (onSubmit: () => void, saveDisabled = false) => (
+    <Sheet title="Editar tarefa" open onClose={() => {}} saveForm="editar" saveDisabled={saveDisabled}>
+      <form id="editar" onSubmit={(e) => { e.preventDefault(); onSubmit() }}>
+        <input aria-label="Título" disabled={saveDisabled} />
+      </form>
+    </Sheet>
+  )
+
+  it('Salvar envia o formulário e quem fecha é Cancelar', async () => {
+    const onSubmit = vi.fn()
+    render(folha(onSubmit))
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Fechar' })).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(onSubmit).toHaveBeenCalledTimes(1)
+  })
+
+  it('desligado não envia, e o foco que estava num campo desligado continua na folha', async () => {
+    const onSubmit = vi.fn()
+    const { rerender } = render(folha(onSubmit))
+    screen.getByRole('textbox').focus()
+    rerender(folha(onSubmit, true))
+    expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
+    expect(onSubmit).not.toHaveBeenCalled()
+    expect(screen.getByRole('dialog')).toHaveFocus()
+  })
+})
+
 describe('ConfirmDialog', () => {
   it('abre com o foco em Cancelar e só confirma no botão', async () => {
     const user = userEvent.setup()

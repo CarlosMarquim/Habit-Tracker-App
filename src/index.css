@@ -21,6 +21,15 @@ body {
   min-height: 44px;
 }
 
+/* Campo de hora: o iPhone centraliza o texto e não deixa o campo encolher */
+.lm-input[type='time'] {
+  appearance: none;
+  min-width: 0;
+}
+.lm-input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 /* ---------- Moldura do app ---------- */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
@@ -79,6 +88,30 @@ body {
   .app-toast {
     bottom: var(--space-5);
   }
+}
+
+/* ---------- Folha, teclado e aviso ---------- */
+/* --visible-top e --visible-bottom vêm de useVisibleViewport: o que o teclado cobre */
+.lm-sheet-wrap {
+  top: var(--visible-top, 0px);
+  bottom: var(--visible-bottom, 0px);
+}
+.lm-sheet-wrap > .lm-scrim {
+  position: fixed;
+}
+/* Com folha ou diálogo aberto, o aviso vai para o topo e a folha alta desce para dar lugar a ele */
+:root {
+  --toast-top: calc(var(--visible-top, 0px) + var(--safe-top) + var(--space-2));
+}
+:root:has(.lm-sheet, .lm-dialog) .app-toast {
+  top: var(--toast-top);
+  bottom: auto;
+}
+:root:has(.lm-toast) .lm-sheet-wrap {
+  padding-top: calc(var(--safe-top) + var(--space-2) + 52px + var(--space-2));
+}
+:root:has(.lm-toast) .lm-sheet {
+  max-height: 100%;
 }
 
 .app-login {

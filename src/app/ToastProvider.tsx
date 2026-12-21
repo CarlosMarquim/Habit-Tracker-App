@@ -27,11 +27,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext value={api}>
       {children}
-      {toast ? (
-        <div className="app-toast">
-          <Toast key={toast.id} message={toast.message} icon={toast.icon} onUndo={toast.onUndo && undo} />
-        </div>
-      ) : null}
+      {/*
+        Com uma folha ou um diálogo aberto, o Radix desliga os toques no resto da página e o esconde do
+        leitor de tela. O aviso fica de fora disso; para o atributo valer, a moldura existe sempre.
+      */}
+      <div
+        className="app-toast"
+        style={{ pointerEvents: 'auto' }}
+        data-radix-aria-hidden-exclude=""
+        onMouseDown={(e) => e.preventDefault()} // não tira o foco (nem o teclado) do campo da folha
+      >
+        {toast ? <Toast key={toast.id} message={toast.message} icon={toast.icon} onUndo={toast.onUndo && undo} /> : null}
+      </div>
     </ToastContext>
   )
 }

@@ -19,9 +19,9 @@ export async function listTasks(db: SupabaseClient): Promise<Task[]> {
 /** Os campos que mudam depois de a tarefa existir. */
 export type TaskPatch = Partial<Pick<Task, 'title' | 'due' | 'completedOn'>>
 
-/** Cria a tarefa. Repetir com o mesmo id não cria outra. */
+/** Cria a tarefa. Se o id já existe, não faz nada: nem duplica, nem desfaz o que mudou depois. */
 export async function saveTask(db: SupabaseClient, task: Task): Promise<void> {
-  const { error } = await db.from('tasks').upsert(taskToRow(task))
+  const { error } = await db.from('tasks').upsert(taskToRow(task), { onConflict: 'id', ignoreDuplicates: true })
   if (error) throw error
 }
 

@@ -25,6 +25,11 @@ export function TasksScreen() {
     unsaved.current.delete(task.id)
   }
 
+  function keepUnsaved(id: string, patch: TaskPatch | null) {
+    if (patch) unsaved.current.set(id, patch)
+    else unsaved.current.delete(id)
+  }
+
   const groups = groupTasks(tasks, today)
   return (
     <>
@@ -54,8 +59,9 @@ export function TasksScreen() {
       {editing ? (
         <EditTaskSheet
           task={editing.task}
+          current={tasks.find((t) => t.id === editing.task.id) ?? editing.task}
           unsaved={editing.unsaved}
-          onUnsaved={(patch) => unsaved.current.set(editing.task.id, patch)}
+          onUnsaved={(patch) => keepUnsaved(editing.task.id, patch)}
           onClose={() => setEditing(null)}
         />
       ) : null}

@@ -7,10 +7,14 @@ import { TaskSheet, type TaskFields } from './TaskSheet'
 import { useTaskActions } from './useTasks'
 
 export interface EditTaskSheetProps {
+  /** A tarefa como estava ao abrir a folha. */
   task: Task
+  /** A tarefa como está agora na lista. */
+  current: Task
   /** Edição desta tarefa que falhou com a folha já fechada: volta para os campos. */
   unsaved?: TaskPatch
-  onUnsaved: (patch: TaskPatch) => void
+  /** `null`: uma gravação mais nova deu certo, e o que tinha falhado já não vale. */
+  onUnsaved: (patch: TaskPatch | null) => void
   onClose: () => void
 }
 
@@ -18,7 +22,7 @@ export interface EditTaskSheetProps {
  * Editar e apagar (TarefaEditar, TarefaApagar). A folha espera o banco responder, mas sempre dá para
  * fechá-la: sem internet a resposta pode demorar.
  */
-export function EditTaskSheet({ task, unsaved, onUnsaved, onClose }: EditTaskSheetProps) {
+export function EditTaskSheet({ task, current, unsaved, onUnsaved, onClose }: EditTaskSheetProps) {
   const { update, remove } = useTaskActions()
   const [busy, setBusy] = useState<'saving' | 'deleting' | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -31,13 +35,15 @@ export function EditTaskSheet({ task, unsaved, onUnsaved, onClose }: EditTaskShe
   }
 
   async function save({ title, due }: TaskFields) {
+    // Compara com a lista de agora, e não com a da abertura: ela podia mostrar uma edição que depois falhou.
     const patch: TaskPatch = {}
-    if (title !== task.title) patch.title = title
-    if (due !== task.due) patch.due = due
+    if (title !== current.title) patch.title = title
+    if (due !== current.due) patch.due = due
     if (Object.keys(patch).length === 0) return close()
     setBusy('saving')
     try {
       await update(task.id, patch)
+      onUnsaved(null)
       if (!closed.current) close()
     } catch {
       // o aviso e o desfazer já foram feitos por useOptimistic
@@ -60,7 +66,6 @@ export function EditTaskSheet({ task, unsaved, onUnsaved, onClose }: EditTaskShe
   return (
     <TaskSheet
       title="Editar tarefa"
-      submitLabel="Salvar"
       initial={{ ...task, ...unsaved }}
       saving={busy === 'saving'}
       disabled={busy !== null}
