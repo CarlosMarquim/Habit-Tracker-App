@@ -100,10 +100,10 @@ export function formatNumber(n: number): string {
   return String(Math.round(n * 100) / 100).replace('.', ',')
 }
 
-/** Aceita '7,5', '7.5', '1.500' e '1.500,50'; recusa texto e negativo. */
+/** Aceita '7,5', '7.5', '0.500', '1.500' (mil e quinhentos) e '1.500,50'; recusa texto e negativo. */
 export function parseNumber(text: string): number | null {
   const value = text.trim()
-  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(value)) return Number(value.replace(/\./g, '').replace(',', '.'))
+  if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(value)) return Number(value.replace(/\./g, '').replace(',', '.'))
   if (/^\d+([.,]\d+)?$/.test(value)) return Number(value.replace(',', '.'))
   return null
 }

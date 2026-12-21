@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   baseBlockFromRow, baseBlockToRow, blockTypeFromRow, blockTypeToRow, doneIndexFromRows,
-  goalFromRow, goalToRow, habitFromRow, habitToRow, profileFromRow, taskFromRow, taskToRow,
+  goalFromRow, goalPatchToRow, goalToRow, habitFromRow, habitToRow, profileFromRow, taskFromRow, taskToRow,
   weekBlockFromRow, weekBlockPatchToRow, weekBlockToRow,
 } from './mappers'
 import type {
@@ -106,5 +106,17 @@ describe('mapeadores', () => {
     expect(weekBlockFromRow({ ...weekRow, detail: null, actual_minutes: null }))
       .toMatchObject({ detail: null, actualMinutes: null })
     expect(habitFromRow({ ...habitRow, target_text: null }).targetText).toBeNull()
+  })
+})
+
+describe('goalPatchToRow', () => {
+  it('leva só os campos que vieram, inclusive os vazios, e nunca as ligações', () => {
+    expect(goalPatchToRow({ manualProgress: 3 })).toEqual({ manual_progress: 3 })
+    expect(goalPatchToRow({ target: null, unit: null, autoMode: null, done: false, linkedTypeIds: ['t1'] })).toEqual({
+      target: null, unit: null, auto_mode: null, done: false,
+    })
+    expect(goalPatchToRow({ layer: 'month', period: '2026-12', title: 'A', kind: 'check', parentId: null })).toEqual({
+      layer: 'month', period: '2026-12', title: 'A', kind: 'check', parent_id: null,
+    })
   })
 })

@@ -164,6 +164,22 @@ export function goalToRow(goal: Goal): GoalRow {
   }
 }
 
+/** Só os campos da tabela `goals` presentes em `patch`: as ligações com tipos de bloco vão à parte. */
+export function goalPatchToRow(patch: Partial<Omit<Goal, 'id'>>): Partial<GoalRow> {
+  const row: Partial<GoalRow> = {}
+  if (patch.layer !== undefined) row.layer = patch.layer
+  if (patch.period !== undefined) row.period = patch.period
+  if (patch.title !== undefined) row.title = patch.title
+  if (patch.kind !== undefined) row.kind = patch.kind
+  if (patch.target !== undefined) row.target = patch.target
+  if (patch.unit !== undefined) row.unit = patch.unit
+  if (patch.manualProgress !== undefined) row.manual_progress = patch.manualProgress
+  if (patch.done !== undefined) row.done = patch.done
+  if (patch.parentId !== undefined) row.parent_id = patch.parentId
+  if (patch.autoMode !== undefined) row.auto_mode = patch.autoMode
+  return row
+}
+
 export function taskFromRow(row: TaskRow): Task {
   return {
     id: row.id,

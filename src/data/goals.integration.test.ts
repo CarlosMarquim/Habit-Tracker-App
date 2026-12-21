@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Goal } from '../domain/goals'
-import { saveBlockType } from './agenda'
-import { deleteGoal, listChildGoals, listGoals, saveGoal } from './goals'
+import { BlockTypeGoneError, saveBlockType } from './agenda'
+import { deleteGoal, GoalGoneError, listChildGoals, listGoals, saveGoal, updateGoal } from './goals'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 
 function makeGoal(overrides: Partial<Goal> = {}): Goal {
@@ -66,12 +66,12 @@ describe('metas (banco real)', () => {
     const t2 = await makeType('Estudo')
     const goal = makeGoal({ autoMode: 'times', linkedTypeIds: [t1, t2] })
     await saveGoal(a.db, goal)
-    await saveGoal(a.db, { ...goal, linkedTypeIds: [t2] })
+    await updateGoal(a.db, goal.id, { linkedTypeIds: [t2] })
 
     const [loaded] = await listGoals(a.db, 'week', '2026-12-21')
     expect(loaded.linkedTypeIds).toEqual([t2])
 
-    await saveGoal(a.db, { ...goal, linkedTypeIds: [] })
+    await updateGoal(a.db, goal.id, { linkedTypeIds: [] })
     expect((await listGoals(a.db, 'week', '2026-12-21'))[0].linkedTypeIds).toEqual([])
   })
 
@@ -105,6 +105,64 @@ describe('metas (banco real)', () => {
     const [loaded] = await listGoals(a.db, 'week', '2026-12-21')
     expect(loaded.target).toBeNull()
     expect(loaded.unit).toBeNull()
+  })
+
+  it('criar de novo com o mesmo id não duplica e vale o que veio por último', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ title: 'Antes' })
+    await saveGoal(a.db, goal)
+    const again: Goal = { ...goal, title: 'Depois', unit: null, autoMode: 'hours', linkedTypeIds: [t1] }
+    await saveGoal(a.db, again)
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([again])
+  })
+
+  it('se as ligações da meta nova falham, ela não fica pela metade, e dá para tentar de novo', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ unit: null, autoMode: 'hours', linkedTypeIds: [crypto.randomUUID()] })
+    await expect(saveGoal(a.db, goal)).rejects.toBeInstanceOf(BlockTypeGoneError)
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([])
+
+    await saveGoal(a.db, { ...goal, linkedTypeIds: [t1] })
+    expect((await listGoals(a.db, 'week', '2026-12-21'))[0].linkedTypeIds).toEqual([t1])
+  })
+
+  it('editar grava só os campos que vieram', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ autoMode: 'hours', linkedTypeIds: [t1] })
+    await saveGoal(a.db, goal)
+    await updateGoal(a.db, goal.id, { title: 'Outro título' })
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([{ ...goal, title: 'Outro título' }])
+  })
+
+  it('editar uma meta apagada em outro aparelho falha e não a traz de volta', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal()
+    await saveGoal(a.db, goal)
+    await deleteGoal(a.db, goal.id)
+    await expect(updateGoal(a.db, goal.id, { title: 'Volta', autoMode: 'hours', linkedTypeIds: [t1] })).rejects.toBeInstanceOf(GoalGoneError)
+    await expect(updateGoal(a.db, goal.id, { linkedTypeIds: [t1] })).rejects.toBeInstanceOf(GoalGoneError)
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([])
+  })
+
+  it('edição que falhou nas ligações termina certa ao ser refeita', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ manualProgress: 2 })
+    await saveGoal(a.db, goal)
+    const patch = { unit: null, autoMode: 'times' as const }
+    await expect(updateGoal(a.db, goal.id, { ...patch, linkedTypeIds: [crypto.randomUUID()] })).rejects.toBeInstanceOf(BlockTypeGoneError)
+    await updateGoal(a.db, goal.id, { ...patch, linkedTypeIds: [t1] })
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([{ ...goal, ...patch, linkedTypeIds: [t1] }])
+  })
+
+  it('trocar de automática para concluir, ou de camada, não deixa ligação para trás', async () => {
+    const t1 = await makeType('Treino')
+    const goal = makeGoal({ autoMode: 'hours', linkedTypeIds: [t1] })
+    await saveGoal(a.db, goal)
+    await updateGoal(a.db, goal.id, { layer: 'month', period: '2026-12', autoMode: null, linkedTypeIds: [] })
+    expect(await listGoals(a.db, 'week', '2026-12-21')).toEqual([])
+    expect(await listGoals(a.db, 'month', '2026-12')).toEqual([{ ...goal, layer: 'month', period: '2026-12', autoMode: null, linkedTypeIds: [] }])
+    const { data } = await a.db.from('goal_block_types').select('*')
+    expect(data).toEqual([])
   })
 
   it('apaga uma meta e os vínculos dela', async () => {

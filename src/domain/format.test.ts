@@ -56,6 +56,8 @@ describe('números e minutos', () => {
     expect(parseNumber(' 10 ')).toBe(10)
     expect(parseNumber('1.500')).toBe(1500)
     expect(parseNumber('1.500,50')).toBe(1500.5)
+    expect(parseNumber('0.500')).toBe(0.5)
+    expect(parseNumber('0,500')).toBe(0.5)
     expect(parseNumber('abc')).toBeNull()
     expect(parseNumber('')).toBeNull()
     expect(parseNumber('   ')).toBeNull()

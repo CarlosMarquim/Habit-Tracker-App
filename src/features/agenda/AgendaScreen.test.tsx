@@ -12,6 +12,10 @@ import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
 vi.mock('../../data/tasks', () => ({ listTasks: vi.fn(), saveTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn() }))
+vi.mock('../../data/goals', async (original) => ({
+  ...(await original<typeof import('../../data/goals')>()),
+  listGoals: vi.fn(async () => []),
+}))
 vi.mock('../../data/agenda', async (original) => ({
   ...(await original<typeof import('../../data/agenda')>()),
   listBlockTypes: vi.fn(),

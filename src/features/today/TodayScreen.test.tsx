@@ -53,7 +53,7 @@ function abrir(habits: HabitRecord[], done: DoneIndex = new Map(), userId = 'u1'
   banco = done
   const seed = seedHabitos(habits, done, HOJE)
   seed[0] = [['profile'], { id: userId, name: null, theme: 'system' }]
-  seed.push([['tasks'], tasks], [['blockTypes'], []], [['baseBlocks'], []], [['week', '2026-12-14'], null])
+  seed.push([['tasks'], tasks], [['blockTypes'], []], [['baseBlocks'], []], [['week', '2026-12-14'], null], [['goals', 'week', '2026-12-14'], []])
   return renderApp(
     <Routes>
       <Route index element={<TodayScreen />} />
@@ -203,9 +203,9 @@ it('na virada do dia a tela continua no lugar enquanto as marcações são relid
   expect(screen.getByText('0 de 5')).toBeInTheDocument()
 })
 
-it('as seções seguem a ordem: hábitos, rotina, tarefas; sem blocos, a rotina diz onde montá-la', () => {
+it('as seções seguem a ordem: hábitos, rotina, tarefas, metas; sem blocos, a rotina diz onde montá-la', () => {
   const lista: Task = { id: 't', title: 'Lista 4', due: HOJE, createdAt: '2026-12-01T10:00:00.000Z', completedOn: null }
   abrir(cinco, feitos(INICIO, ONTEM, TODOS), 'u1', [lista])
-  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Hábitos', 'Rotina', 'Tarefas'])
+  expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Hábitos', 'Rotina', 'Tarefas', 'Metas da semana'])
   expect(screen.getByText('Sem blocos hoje. Monte sua rotina na Agenda.')).toBeInTheDocument()
 })

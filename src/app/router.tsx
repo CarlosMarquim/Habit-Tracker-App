@@ -4,6 +4,7 @@ import { supabase } from '../data/supabase'
 import { AgendaScreen } from '../features/agenda/AgendaScreen'
 import { BaseRoutineScreen } from '../features/agenda/BaseRoutineScreen'
 import { BlockTypesScreen } from '../features/agenda/BlockTypesScreen'
+import { GoalsScreen } from '../features/goals/GoalsScreen'
 import { HabitsScreen } from '../features/habits/HabitsScreen'
 import { AddTaskProvider } from '../features/tasks/AddTaskProvider'
 import { TasksScreen } from '../features/tasks/TasksScreen'
@@ -25,7 +26,7 @@ export function AppRoutes() {
           <Route path="agenda" element={<AgendaScreen />} />
           <Route path="agenda/rotina" element={<BaseRoutineScreen />} />
           <Route path="agenda/tipos" element={<BlockTypesScreen />} />
-          <Route path="metas" element={<Placeholder title="Metas" icon="metas" text="Suas metas vão aparecer aqui." />} />
+          <Route path="metas" element={<GoalsScreen />} />
         </Route>
         <Route element={<Shell tabBar={false} />}>
           <Route path="ajustes" element={<SettingsPlaceholder />} />

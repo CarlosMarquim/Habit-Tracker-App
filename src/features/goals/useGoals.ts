@@ -1,0 +1,121 @@
+import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { useOptimistic } from '../../app/useOptimistic'
+import { useToast } from '../../app/useToast'
+import { useToday } from '../../app/useToday'
+import { BlockTypeGoneError } from '../../data/agenda'
+import { deleteGoal, GoalGoneError, saveGoal, updateGoal, type GoalPatch } from '../../data/goals'
+import { baseBlocksQuery, blockTypesQuery, goalsQuery, storedWeekQuery } from '../../data/queries'
+import { supabase } from '../../data/supabase'
+import { blocksForWeek } from '../../domain/agenda'
+import { isAutomatic, periodDays, weeklyAutoProgress, type AutoProgress, type Goal, type GoalLayer } from '../../domain/goals'
+import type { Write } from '../agenda/useRoutine'
+import { goalView, type GoalView } from './goalView'
+
+/** Todas as gravações de meta usam o mesmo escopo: saem em ordem e se desfazem juntas. */
+const SCOPE = 'goals'
+const KEYS = [['goals'], ['childGoals']]
+
+const byTitle = (a: Goal, b: Goal) => a.title.localeCompare(b.title, 'pt-BR') || (a.id < b.id ? -1 : 1)
+
+/** Põe a meta na lista do período dela e a tira das outras: editar pode trocar a camada. */
+function placeGoal(queryClient: QueryClient, goal: Goal) {
+  for (const [key, list] of queryClient.getQueriesData<Goal[]>({ queryKey: ['goals'] })) {
+    if (!list) continue
+    const here = key[1] === goal.layer && key[2] === goal.period
+    const others = list.filter((g) => g.id !== goal.id)
+    if (here || others.length < list.length) queryClient.setQueryData(key, here ? [...others, goal] : others)
+  }
+}
+
+function applyGoalWrite(queryClient: QueryClient, write: Write<Goal, GoalPatch>) {
+  if ('create' in write) return placeGoal(queryClient, write.create)
+  const { id, patch } = write
+  const current = queryClient
+    .getQueriesData<Goal[]>({ queryKey: ['goals'] })
+    .flatMap(([, list]) => list ?? [])
+    .find((goal) => goal.id === id)
+  if (current) placeGoal(queryClient, { ...current, ...patch })
+  queryClient.setQueriesData<Goal[]>({ queryKey: ['childGoals'] }, (list) => list?.map((goal) => (goal.id === id ? { ...goal, ...patch } : goal)))
+}
+
+export interface GoalActions {
+  /** Criar leva a meta inteira; editar, só o que mudou. A promessa falha se o banco recusar. */
+  save(write: Write<Goal, GoalPatch>): Promise<void>
+  remove(id: string): Promise<void>
+  /** Marca ou desmarca uma meta de concluir. */
+  toggle(goal: Goal): void
+}
+
+export function useGoalActions(): GoalActions {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+
+  const write = useOptimistic<Write<Goal, GoalPatch>>({
+    scope: SCOPE,
+    mutate: (vars) => ('create' in vars ? saveGoal(supabase, vars.create) : updateGoal(supabase, vars.id, vars.patch)),
+    apply: applyGoalWrite,
+    keys: KEYS,
+    explained: (error) => error instanceof GoalGoneError,
+  })
+
+  const erase = useOptimistic<string>({
+    scope: SCOPE,
+    mutate: (id) => deleteGoal(supabase, id),
+    apply(queryClient, id) {
+      for (const queryKey of KEYS) queryClient.setQueriesData<Goal[]>({ queryKey }, (list) => list?.filter((goal) => goal.id !== id))
+    },
+    keys: KEYS,
+  })
+
+  async function save(vars: Write<Goal, GoalPatch>) {
+    try {
+      await write.runAsync(vars)
+    } catch (error) {
+      if (error instanceof GoalGoneError) toast.show({ message: error.message, icon: 'fechar' })
+      if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+      throw error
+    }
+  }
+
+  return {
+    save,
+    remove: erase.runAsync,
+    toggle: (goal) => void save({ id: goal.id, patch: { done: !goal.done } }).catch(() => {}), // já avisado
+  }
+}
+
+export interface Goals extends GoalActions {
+  /** O que a tela precisa para aparecer. */
+  queries: UseQueryResult[]
+  goals: Goal[]
+  /** Só as metas somadas da agenda, por id. */
+  auto: ReadonlyMap<string, AutoProgress>
+  view(goal: Goal): GoalView
+}
+
+/**
+ * As metas de um período. As da semana somam os blocos da semana delas, lidos do mesmo cache da Agenda:
+ * marcar um bloco muda a meta na hora. Só ler não cria a cópia da semana.
+ */
+export function useGoals(layer: GoalLayer, period: string): Goals {
+  const today = useToday()
+  const inWeek = layer === 'week'
+  const goalsResult = useQuery(goalsQuery(supabase, layer, period))
+  const weekResult = useQuery({ ...storedWeekQuery(supabase, period), enabled: inWeek })
+  const baseResult = useQuery({ ...baseBlocksQuery(supabase), enabled: inWeek })
+  const typesResult = useQuery({ ...blockTypesQuery(supabase), enabled: inWeek })
+
+  const goals = [...(goalsResult.data ?? [])].sort(byTitle)
+  const blocks = inWeek ? blocksForWeek(period, baseResult.data ?? [], weekResult.data) : []
+  const auto = new Map(goals.filter(isAutomatic).map((goal) => [goal.id, weeklyAutoProgress(goal, blocks, today)]))
+  const typeNames = new Map((typesResult.data ?? []).map((type) => [type.id, type.name]))
+  const ended = periodDays(layer, period).to < today
+
+  return {
+    queries: [goalsResult, weekResult, baseResult, typesResult],
+    goals,
+    auto,
+    view: (goal) => goalView(goal, auto.get(goal.id) ?? null, typeNames, ended),
+    ...useGoalActions(),
+  }
+}

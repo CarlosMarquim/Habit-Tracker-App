@@ -1,11 +1,19 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Goal, GoalLayer } from '../domain/goals'
-import { goalFromRow, goalToRow } from './mappers'
+import { BlockTypeGoneError } from './agenda'
+import { goalFromRow, goalPatchToRow, goalToRow } from './mappers'
 import type { GoalRow } from './rows'
 
 type GoalWithLinks = GoalRow & { goal_block_types: { type_id: string }[] }
 
 const SELECT_WITH_LINKS = '*, goal_block_types(type_id)'
+
+export class GoalGoneError extends Error {
+  constructor() {
+    super('Esta meta foi apagada em outro aparelho.')
+    this.name = 'GoalGoneError'
+  }
+}
 
 function fromRowWithLinks(row: GoalWithLinks): Goal {
   return goalFromRow(
@@ -41,18 +49,43 @@ export async function listChildGoals(db: SupabaseClient, parentId: string): Prom
   return (data as GoalWithLinks[]).map(fromRowWithLinks)
 }
 
+/** Troca os tipos ligados, numa transação só. */
+async function setLinks(db: SupabaseClient, goalId: string, typeIds: string[]): Promise<void> {
+  const { error } = await db.rpc('set_goal_block_types', { p_goal_id: goalId, p_type_ids: typeIds })
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
+}
+
 /**
- * Grava a meta e depois as ligações com tipos de bloco, em dois passos: não é atômico.
- * Se falhar no meio, quem chama deve refazer a chamada inteira.
+ * Cria a meta e depois as ligações com tipos de bloco: não é atômico. Se as ligações falham, apaga a meta
+ * para não sobrar uma pela metade. Se nem isso der, chamar de novo com o mesmo id conserta.
  */
 export async function saveGoal(db: SupabaseClient, goal: Goal): Promise<void> {
   const { error } = await db.from('goals').upsert(goalToRow(goal))
   if (error) throw error
-  const { error: linkError } = await db.rpc('set_goal_block_types', {
-    p_goal_id: goal.id,
-    p_type_ids: goal.linkedTypeIds,
-  })
-  if (linkError) throw linkError
+  try {
+    await setLinks(db, goal.id, goal.linkedTypeIds)
+  } catch (linkError) {
+    await deleteGoal(db, goal.id).catch(() => {}) // o erro que importa é o das ligações
+    throw linkError
+  }
+}
+
+/** Os campos que mudam depois de a meta existir. */
+export type GoalPatch = Partial<Omit<Goal, 'id'>>
+
+/**
+ * Grava só os campos que vieram, e as ligações só se vieram. Se a meta já foi apagada em outro aparelho,
+ * falha com `GoalGoneError`, sem trazê-la de volta. São dois passos: se falhar no meio, refazer com o mesmo patch termina certo.
+ */
+export async function updateGoal(db: SupabaseClient, id: string, patch: GoalPatch): Promise<void> {
+  const row = goalPatchToRow(patch)
+  const goals = db.from('goals')
+  const { data, error } = await (Object.keys(row).length > 0
+    ? goals.update(row).eq('id', id).select('id')
+    : goals.select('id').eq('id', id))
+  if (error) throw error
+  if (data.length === 0) throw new GoalGoneError()
+  if (patch.linkedTypeIds !== undefined) await setLinks(db, id, patch.linkedTypeIds)
 }
 
 export async function deleteGoal(db: SupabaseClient, id: string): Promise<void> {

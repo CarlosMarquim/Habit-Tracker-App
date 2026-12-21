@@ -5,7 +5,7 @@ import { QueryBoundary } from '../../app/QueryBoundary'
 import { useToday } from '../../app/useToday'
 import { profileQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
-import { addDays, type CalendarDate } from '../../domain/dates'
+import { addDays, weekStart, type CalendarDate } from '../../domain/dates'
 import { dayTitle } from '../../domain/format'
 import { caveDay, isDone, monthTally, unmarkedOn } from '../../domain/habits'
 import { readFlag, setFlag } from '../../lib/storage'
@@ -19,6 +19,7 @@ import { ScreenHeader } from '../../ui/ScreenHeader'
 import { SectionTitle } from '../../ui/SectionTitle'
 import { Skeleton } from '../../ui/Skeleton'
 import { TodayRoutine } from '../agenda/TodayRoutine'
+import { WeekGoalsSummary } from '../goals/WeekGoalsSummary'
 import { DaySheet } from '../habits/DaySheet'
 import { useHabits, useToggleHabit } from '../habits/useHabits'
 import { UrgentTasks } from '../tasks/UrgentTasks'
@@ -41,6 +42,7 @@ export function TodayScreen() {
         <TodayContent />
         <TodayRoutine />
         <UrgentTasks />
+        <WeekGoalsSummary weekStart={weekStart(today)} />
       </QueryBoundary>
     </>
   )

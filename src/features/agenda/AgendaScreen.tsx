@@ -15,6 +15,7 @@ import { PeriodNav } from '../../ui/PeriodNav'
 import { ScreenHeader } from '../../ui/ScreenHeader'
 import { Skeleton } from '../../ui/Skeleton'
 import { WeekStrip } from '../../ui/WeekStrip'
+import { WeekGoalsSummary } from '../goals/WeekGoalsSummary'
 import { WeekTasks } from '../tasks/WeekTasks'
 import { BlockSheet, type BlockDraft } from './BlockSheet'
 import { DurationSheet } from './DurationSheet'
@@ -126,6 +127,7 @@ function WeekView({ start }: { start: CalendarDate }) {
               onOpen={editable ? (block) => setEditing({ original: block }) : undefined}
             />
           ))}
+      {editable ? <WeekGoalsSummary weekStart={start} place="agenda" /> : null}
       {editable ? <WeekTasks weekStart={start} /> : null}
       {week.canRepeat ? <Button variant="secondary" fullWidth onClick={() => setConfirming(true)}>Repetir semana passada</Button> : null}
 
