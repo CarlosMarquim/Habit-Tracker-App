@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { cx } from './classes'
 
 export interface CodeInputProps {
@@ -22,12 +22,22 @@ export function CodeInput({ length = 6, value, onChange, onComplete, status = 'i
   const [focused, setFocused] = useState(!!autoFocus)
   const current = value != null && onChange ? value : inner
   const sending = status === 'enviando'
+  // Último código avisado. Zera quando o status muda (ex.: enviando → erro): o mesmo código vale de novo.
+  const lastCompleted = useRef<string | null>(null)
+  useEffect(() => {
+    lastCompleted.current = null
+  }, [status])
 
   function set(raw: string) {
     const digits = raw.replace(/\D/g, '').slice(0, length)
     setInner(digits)
     onChange?.(digits)
-    if (digits.length === length && digits !== current) onComplete?.(digits)
+    if (digits.length < length) {
+      lastCompleted.current = null
+    } else if (digits !== lastCompleted.current) {
+      lastCompleted.current = digits
+      onComplete?.(digits)
+    }
   }
 
   return (

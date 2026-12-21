@@ -10,17 +10,18 @@ export interface ConfirmDialogProps {
   cancelLabel?: string
   tone?: 'danger' | 'neutral'
   loading?: boolean
+  loadingLabel?: string
   open: boolean
   onConfirm?: () => void
   onCancel?: () => void
 }
 
 /** Pergunta de confirmação. O foco começa em Cancelar (a saída segura) e tocar fora não fecha. */
-export function ConfirmDialog({ title, text, confirmLabel, cancelLabel = 'Cancelar', tone = 'danger', loading, open, onConfirm, onCancel }: ConfirmDialogProps) {
+export function ConfirmDialog({ title, text, confirmLabel, cancelLabel = 'Cancelar', tone = 'danger', loading, loadingLabel, open, onConfirm, onCancel }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
   const focus = useReturnFocus()
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onCancel?.()}>
+    <Dialog.Root open={open} onOpenChange={(next) => !next && !loading && onCancel?.()}>
       <Dialog.Portal>
         <Dialog.Overlay className="lm-root lm-dialog-wrap">
           <Dialog.Content
@@ -32,15 +33,16 @@ export function ConfirmDialog({ title, text, confirmLabel, cancelLabel = 'Cancel
               e.preventDefault()
               cancelRef.current?.focus()
             }}
+            onEscapeKeyDown={(e) => loading && e.preventDefault()}
             onPointerDownOutside={(e) => e.preventDefault()}
             onInteractOutside={(e) => e.preventDefault()}
           >
             <Dialog.Title className="lm-dialog__title">{title}</Dialog.Title>
             <Dialog.Description className="lm-dialog__text">{text}</Dialog.Description>
-            <Button variant={tone === 'danger' ? 'destructive' : 'primary'} size="lg" fullWidth loading={loading} onClick={onConfirm}>
+            <Button variant={tone === 'danger' ? 'destructive' : 'primary'} size="lg" fullWidth loading={loading} loadingLabel={loadingLabel} onClick={onConfirm}>
               {confirmLabel}
             </Button>
-            <button type="button" ref={cancelRef} className="lm-btn lm-btn--ghost lm-btn--full" onClick={onCancel}>
+            <button type="button" ref={cancelRef} className="lm-btn lm-btn--ghost lm-btn--full" disabled={loading} onClick={onCancel}>
               {cancelLabel}
             </button>
           </Dialog.Content>

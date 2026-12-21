@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { addDays, type CalendarDate } from '../domain/dates'
-import { dayTitle } from '../domain/format'
+import { dayAndMonth } from '../domain/format'
 import { nextMonday } from '../domain/tasks'
 import { Calendar } from './Calendar'
 import { cx } from './classes'
@@ -50,7 +50,7 @@ export function DateField({ value, today, onChange, label = 'Prazo', disabled, o
           )
         })}
         <button type="button" aria-pressed={customDate !== null} aria-expanded={open} disabled={disabled} className={cx('lm-chipbtn', customDate !== null && 'lm-chipbtn--on')} onClick={() => setOpen(!open)}>
-          {customDate ? dayTitle(customDate).split(', ')[1] : 'Escolher dia'}
+          {customDate ? dayAndMonth(customDate) : 'Escolher dia'}
         </button>
       </div>
       {open ? (
@@ -60,7 +60,7 @@ export function DateField({ value, today, onChange, label = 'Prazo', disabled, o
           min={today}
           onChange={(date) => {
             setOpen(false)
-            onChange?.(date)
+            onChange?.(date === value ? null : date)
           }}
         />
       ) : null}

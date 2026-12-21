@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
@@ -109,5 +109,69 @@ describe('Toast', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Tarefa concluída')
     await userEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
     expect(onUndo).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('ConfirmDialog sobre uma Sheet', () => {
+  function Exemplo({ onConfirm }: { onConfirm?: () => void }) {
+    const [folha, setFolha] = useState(false)
+    const [pergunta, setPergunta] = useState(false)
+    return (
+      <>
+        <button type="button" onClick={() => setFolha(true)}>Abrir folha</button>
+        <Sheet title="Editar tarefa" open={folha} onClose={() => setFolha(false)}>
+          <button type="button" onClick={() => setPergunta(true)}>Apagar tarefa</button>
+        </Sheet>
+        <ConfirmDialog
+          open={pergunta}
+          title="Apagar?"
+          text="Não dá para desfazer."
+          confirmLabel="Apagar"
+          onCancel={() => setPergunta(false)}
+          onConfirm={() => {
+            onConfirm?.()
+            setPergunta(false)
+            setFolha(false)
+          }}
+        />
+      </>
+    )
+  }
+
+  it('Esc fecha só o diálogo e o foco volta ao botão dentro da folha', async () => {
+    const user = userEvent.setup()
+    render(<Exemplo />)
+    await user.click(screen.getByRole('button', { name: 'Abrir folha' }))
+    await user.click(screen.getByRole('button', { name: 'Apagar tarefa' }))
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('dialog', { name: 'Editar tarefa' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apagar tarefa' })).toHaveFocus()
+  })
+
+  it('confirmar fecha os dois e o foco volta a quem abriu a folha', async () => {
+    const user = userEvent.setup()
+    const onConfirm = vi.fn()
+    render(<Exemplo onConfirm={onConfirm} />)
+    await user.click(screen.getByRole('button', { name: 'Abrir folha' }))
+    await user.click(screen.getByRole('button', { name: 'Apagar tarefa' }))
+    await user.click(screen.getByRole('button', { name: 'Apagar' }))
+    expect(onConfirm).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Abrir folha' })).toHaveFocus()
+  })
+
+  it('com loading, Cancelar, Esc e toque fora não fecham, e o texto de loading aparece', async () => {
+    const user = userEvent.setup()
+    const onCancel = vi.fn()
+    render(<ConfirmDialog open loading loadingLabel="Apagando..." title="T" text="x" confirmLabel="Apagar" onCancel={onCancel} />)
+    expect(screen.getByRole('button', { name: 'Apagando...' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    await user.keyboard('{Escape}')
+    fireEvent.pointerDown(document.body) // toque fora
+    expect(onCancel).not.toHaveBeenCalled()
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
   })
 })

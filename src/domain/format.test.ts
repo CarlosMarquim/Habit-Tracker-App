@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, weekRange,
+  dayAndMonth, dayTitle, dueLabel, formatMinutes, formatNumber, parseNumber, periodTitle, shortDay, weekRange,
 } from './format'
 
 describe('textos de data', () => {
@@ -61,5 +61,12 @@ describe('números e minutos', () => {
     expect(formatMinutes(120)).toBe('2 h')
     expect(formatMinutes(90)).toBe('1 h 30')
     expect(formatMinutes(0)).toBe('0 min')
+  })
+})
+
+describe('dayAndMonth', () => {
+  it('dá só o dia e o mês, sem o dia da semana', () => {
+    expect(dayAndMonth('2026-12-21')).toBe('21 de dezembro')
+    expect(dayAndMonth('2027-01-03')).toBe('3 de janeiro')
   })
 })

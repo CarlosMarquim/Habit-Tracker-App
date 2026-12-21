@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from './Button'
 import { GlassTabBar } from './GlassTabBar'
+import { CATEGORY_OPTIONS } from './categoryColors'
 import { HABIT_ICONS } from './habitIcons'
 import { Icon } from './Icon'
 import { ListRow } from './ListRow'
@@ -82,5 +83,18 @@ describe('Button', () => {
   it('em loading fica desabilitado e mostra o texto de carregamento', () => {
     render(<Button loading loadingLabel="Entrando...">Entrar</Button>)
     expect(screen.getByRole('button', { name: 'Entrando...' })).toBeDisabled()
+  })
+})
+
+describe('Chips', () => {
+  it('têm 44px de altura, como nas telas aprovadas', () => {
+    expect(indexCss).toMatch(/\.lm-chipbtn\s*\{[^}]*min-height:\s*44px/)
+  })
+})
+
+describe('CATEGORY_OPTIONS', () => {
+  it('lista as seis cores de categoria com nome em português', () => {
+    expect(CATEGORY_OPTIONS.map((c) => c.value)).toEqual(['ardosia', 'musgo', 'areia', 'argila', 'nevoa', 'aco'])
+    expect(CATEGORY_OPTIONS[0].label).toBe('Ardósia')
   })
 })

@@ -33,6 +33,12 @@ export function dayTitle(date: CalendarDate): string {
   return `${capitalize(weekdayName(date))}, ${day} de ${MONTHS[month - 1]}`
 }
 
+/** '21 de dezembro' (sem o dia da semana e sem o ano) */
+export function dayAndMonth(date: CalendarDate): string {
+  const { month, day } = parts(date)
+  return `${day} de ${MONTHS[month - 1]}`
+}
+
 /** 'Segunda, 14' */
 export function shortDay(date: CalendarDate): string {
   return `${capitalize(weekdayName(date))}, ${parts(date).day}`

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { dayOfWeek, monthDays, type CalendarDate } from '../domain/dates'
-import { dayTitle, periodTitle } from '../domain/format'
+import { dayAndMonth, periodTitle } from '../domain/format'
 import { cx } from './classes'
 import { PeriodNav } from './PeriodNav'
 
@@ -18,6 +18,12 @@ const WEEKDAY_LETTERS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']
 export function Calendar({ value, today, min, onChange, className }: CalendarProps) {
   const start = value ?? today
   const [shown, setShown] = useState({ year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) })
+  // Se o valor muda de fora, o mês mostrado acompanha (ajuste durante a renderização, sem efeito)
+  const [seen, setSeen] = useState(value)
+  if (value !== seen) {
+    setSeen(value)
+    if (value) setShown({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) })
+  }
   const days = monthDays(shown.year, shown.month)
   const blanks = dayOfWeek(days[0]) - 1
 
@@ -46,7 +52,8 @@ export function Calendar({ value, today, min, onChange, className }: CalendarPro
               className={cx('lm-cal__day', on && 'lm-cal__day--on', date === today && 'lm-cal__day--today')}
               disabled={min ? date < min : false}
               aria-pressed={on}
-              aria-label={dayTitle(date).split(', ')[1]}
+              aria-current={date === today ? 'date' : undefined}
+              aria-label={dayAndMonth(date)}
               onClick={() => onChange?.(date)}
             >
               {Number(date.slice(8))}

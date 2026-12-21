@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { Calendar } from './Calendar'
 import { CodeInput } from './CodeInput'
 import { DateField } from './DateField'
 import { SegmentedControl } from './SegmentedControl'
@@ -152,5 +153,81 @@ describe('SegmentedControl', () => {
     expect(screen.getByRole('radio', { name: 'Semana' })).toBeChecked()
     await user.keyboard('{ArrowLeft}{ArrowLeft}')
     expect(onChange).toHaveBeenLastCalledWith('mes') // dá a volta
+  })
+})
+
+describe('CodeInput depois de erro', () => {
+  it('digitar ou colar o mesmo código de novo, depois de enviando → erro, chama onComplete outra vez', async () => {
+    const user = userEvent.setup()
+    const onComplete = vi.fn()
+    const { rerender } = render(<CodeInput value="482913" onChange={() => {}} onComplete={onComplete} status="idle" />)
+    rerender(<CodeInput value="482913" onChange={() => {}} onComplete={onComplete} status="enviando" />)
+    rerender(<CodeInput value="482913" onChange={() => {}} onComplete={onComplete} status="erro" />)
+    await user.click(screen.getByRole('textbox'))
+    await user.paste('482913')
+    expect(onComplete).toHaveBeenCalledTimes(1)
+    expect(onComplete).toHaveBeenCalledWith('482913')
+  })
+})
+
+describe('DateField: dia escolhido no calendário', () => {
+  it('tocar de novo no dia já escolhido tira o prazo', async () => {
+    const user = userEvent.setup()
+    const onChange = vi.fn()
+    render(<DateField value="2026-12-25" today="2026-12-21" onChange={onChange} open />)
+    await user.click(screen.getAllByRole('button', { name: /^25 de dezembro/ }).at(-1)!) // o do calendário
+    expect(onChange).toHaveBeenCalledWith(null)
+  })
+})
+
+describe('Stepper: texto digitado', () => {
+  it('os botões limpam o texto digitado mesmo com o campo ainda em foco', async () => {
+    const user = userEvent.setup()
+    function Exemplo() {
+      const [v, setV] = useState(2)
+      return <Stepper value={v} onChange={setV} label="Meta" quickSteps={[5]} />
+    }
+    render(<Exemplo />)
+    const campo = screen.getByRole('textbox', { name: 'Meta' })
+    await user.clear(campo)
+    await user.type(campo, '7,')
+    expect(campo).toHaveValue('7,')
+    fireEvent.click(screen.getByRole('button', { name: 'Mais 1' })) // sem tirar o foco do campo
+    expect(campo).toHaveValue('8')
+    await user.type(campo, '{Backspace}3,')
+    fireEvent.click(screen.getByRole('button', { name: '+5' }))
+    expect(campo).toHaveValue('8')
+  })
+
+  it('mostra o valor limitado ao máximo assim que digita', async () => {
+    const user = userEvent.setup()
+    function Exemplo() {
+      const [v, setV] = useState(3)
+      return <Stepper value={v} onChange={setV} label="Meta" max={3} />
+    }
+    render(<Exemplo />)
+    const campo = screen.getByRole('textbox', { name: 'Meta' })
+    await user.clear(campo)
+    await user.type(campo, '9')
+    expect(campo).toHaveValue('3')
+  })
+})
+
+describe('SegmentedControl com valor fora das opções', () => {
+  it('não marca nenhuma opção, mas deixa a primeira alcançável pelo Tab', () => {
+    render(<SegmentedControl label="Período" options={[{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }]} value="x" />)
+    expect(screen.getByRole('radio', { name: 'A' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'B' })).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'A' })).toHaveAttribute('tabindex', '0')
+  })
+})
+
+describe('Calendar', () => {
+  it('marca hoje com aria-current e segue o value que muda de fora', () => {
+    const { rerender } = render(<Calendar value="2026-12-25" today="2026-12-21" />)
+    expect(screen.getByRole('button', { name: /^21 de dezembro/ })).toHaveAttribute('aria-current', 'date')
+    expect(screen.getByRole('button', { name: /^22 de dezembro/ })).not.toHaveAttribute('aria-current')
+    rerender(<Calendar value="2027-02-10" today="2026-12-21" />)
+    expect(screen.getByRole('button', { name: '10 de fevereiro' })).toHaveAttribute('aria-pressed', 'true')
   })
 })

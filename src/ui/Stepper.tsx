@@ -22,13 +22,23 @@ const round = (n: number) => Math.round(n * 100) / 100
 export function Stepper({ value, onChange, unit, label = 'Valor', step = 1, min = 0, max = Infinity, quickSteps, note, disabled, className }: StepperProps) {
   // Enquanto a pessoa digita, guardamos o texto como ela escreveu ("7," por exemplo)
   const [draft, setDraft] = useState<string | null>(null)
-  const set = (n: number) => onChange?.(Math.max(min, Math.min(max, round(n))))
+  // Botões limpam o texto digitado (no iPhone eles não tiram o foco do campo)
+  const set = (n: number) => {
+    setDraft(null)
+    onChange?.(Math.max(min, Math.min(max, round(n))))
+  }
 
   function typed(text: string) {
     const clean = text.replace(/[^\d.,]/g, '')
-    setDraft(clean)
     const n = parseNumber(clean)
-    if (n !== null) set(n)
+    if (n === null) {
+      setDraft(clean)
+      return
+    }
+    // Número válido: se foi limitado a min/max, o campo já mostra o valor limitado; senão segue o texto
+    const clamped = Math.max(min, Math.min(max, round(n)))
+    setDraft(clamped === n ? clean : null)
+    onChange?.(clamped)
   }
 
   function stepButton(dir: -1 | 1) {
