@@ -11,9 +11,11 @@ import { Icon, type IconName } from '../../ui/Icon'
 import { ListGroup } from '../../ui/ListGroup'
 import { ListRow } from '../../ui/ListRow'
 import { ScreenHeader } from '../../ui/ScreenHeader'
+import { SegmentedControl } from '../../ui/SegmentedControl'
 import { Skeleton } from '../../ui/Skeleton'
 import { HabitOrder } from './HabitOrder'
 import { HabitSheet } from './HabitSheet'
+import { MonthView } from './MonthView'
 import { HABIT_SUGGESTIONS, useHabitActions } from './useHabitActions'
 import { useHabits, useToggleHabit } from './useHabits'
 
@@ -23,11 +25,15 @@ const ROUND_BUTTON =
 /** `null`: nada aberto; `'novo'`: folha de criar; um id: folha de editar aquele hábito. */
 type Editing = string | 'novo' | null
 
+type View = 'lista' | 'mes'
+const VIEWS = [{ value: 'lista', label: 'Lista' }, { value: 'mes', label: 'Mês' }]
+
 export function HabitsScreen() {
   const today = useToday()
   const { queries, habits, active } = useHabits()
   const [editing, setEditing] = useState<Editing>(null)
   const [ordering, setOrdering] = useState(false)
+  const [view, setView] = useState<View>('lista')
   const ready = queries[0].data !== undefined // sem a lista carregada, criar um hábito erraria a ordem
 
   if (ordering) return <HabitOrder habits={active} onDone={() => setOrdering(false)} />
@@ -41,7 +47,7 @@ export function HabitsScreen() {
         action={ready ? { icon: 'mais', label: 'Criar hábito', onClick: () => setEditing('novo') } : undefined}
       />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="habitos" />}>
-        <HabitsContent onCreate={() => setEditing('novo')} onEdit={(habit) => setEditing(habit.id)} onOrder={() => setOrdering(true)} />
+        <HabitsContent view={view} onView={setView} onCreate={() => setEditing('novo')} onEdit={(habit) => setEditing(habit.id)} onOrder={() => setOrdering(true)} />
       </QueryBoundary>
       <HabitSheet open={editing === 'novo' || editedHabit !== null} habit={editedHabit} onClose={() => setEditing(null)} />
     </>
@@ -49,12 +55,14 @@ export function HabitsScreen() {
 }
 
 interface HabitsContentProps {
+  view: View
+  onView: (view: View) => void
   onCreate: () => void
   onEdit: (habit: HabitRecord) => void
   onOrder: () => void
 }
 
-function HabitsContent({ onCreate, onEdit, onOrder }: HabitsContentProps) {
+function HabitsContent({ view, onView, onCreate, onEdit, onOrder }: HabitsContentProps) {
   const today = useToday()
   const { habits, active, archived, done } = useHabits()
   const toggle = useToggleHabit()
@@ -62,8 +70,19 @@ function HabitsContent({ onCreate, onEdit, onOrder }: HabitsContentProps) {
 
   if (habits.length === 0) return <Suggestions onAdd={(suggestion) => void create([suggestion])} />
 
+  const selector = <SegmentedControl label="Ver hábitos" options={VIEWS} value={view} onChange={(value) => onView(value as View)} />
+  if (view === 'mes') {
+    return (
+      <>
+        {selector}
+        <MonthView />
+      </>
+    )
+  }
+
   return (
     <>
+      {selector}
       {active.length === 0 ? (
         <EmptyState icon="habitos" text="Nenhum hábito ativo." actionLabel="Criar hábito" onAction={onCreate} />
       ) : (
