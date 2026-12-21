@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Vazio: semana</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/lume/tokens.css">
+<link rel="stylesheet" href="ds/lume/components/bundle.css">
+<script src="ds/lume/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet><style>body{margin:0;background:#000} a{color:#FF9A4D} a:hover{color:#FFA65C} h1,h2,h3{margin:0} button{font-family:inherit} input::placeholder{color:#8A8A92}</style></helmet>
+<div style="width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--label);font-family:var(--font-sans)" class="lm-root"><div style="position:relative;display:flex;flex-direction:column;gap:12px;padding:56px 16px 120px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:2px"><div style="min-width:0"><h1 style="margin:0;font-size:34px;line-height:41px;font-weight:700;letter-spacing:-.4px">Metas</h1></div><button type="button" aria-label="Criar meta" style="width:44px;height:44px;flex:none;border-radius:50%;display:grid;place-items:center;color:var(--label-2);background:var(--surface-1);border:1px solid var(--separator);padding:0"><x-import component-from-global-scope="Lume.Icon" name="mais" size="{{ k0 }}"></x-import></button></div><div style="display:flex;gap:2px;padding:4px;border-radius:999px;background:var(--fill)"><button type="button" aria-pressed="true" style="flex:1;min-width:0;min-height:44px;border:0;border-radius:999px;font-size:15px;font-weight:600;color:var(--accent-text);background:var(--surface-3);box-shadow:inset 0 1px 0 var(--glass-highlight),0 0 0 1px var(--glass-border)">Semana</button><button type="button" aria-pressed="false" style="flex:1;min-width:0;min-height:44px;border:0;border-radius:999px;font-size:15px;font-weight:500;color:var(--label-2);background:transparent;box-shadow:none">Mês</button><button type="button" aria-pressed="false" style="flex:1;min-width:0;min-height:44px;border:0;border-radius:999px;font-size:15px;font-weight:500;color:var(--label-2);background:transparent;box-shadow:none">Ano</button></div><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><button type="button" aria-label="Período anterior" style="width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--label);display:grid;place-items:center;padding:0"><x-import component-from-global-scope="Lume.Icon" name="voltar" size="{{ k1 }}"></x-import></button><div style="text-align:center"><p style="margin:0;font-size:17px;line-height:22px;font-weight:600;color:var(--label);">14 a 20 de dezembro</p></div><button type="button" aria-label="Próximo período" style="width:44px;height:44px;border-radius:50%;border:0;background:var(--fill);color:var(--label);display:grid;place-items:center;padding:0"><x-import component-from-global-scope="Lume.Icon" name="seta" size="{{ k2 }}"></x-import></button></div><div style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px;padding:110px 24px 0"><div style="width:64px;height:64px;border-radius:20px;background:var(--surface-2);color:var(--label-2);display:grid;place-items:center"><x-import component-from-global-scope="Lume.Icon" name="metas" size="{{ k3 }}"></x-import></div><p style="margin:0;font-size:17px;line-height:24px;font-weight:400;color:var(--label-2);">Nenhuma meta nesta semana. Escolha o que precisa estar feito até domingo.</p><x-import component-from-global-scope="Lume.Button" variant="primary" size="lg" full-width="{{ k4 }}">Criar meta</x-import></div></div><div style="position:absolute;left:12px;right:12px;bottom:14px;display:flex;gap:10px;align-items:center;z-index:5"><div style="flex:1;min-width:0"><x-import component-from-global-scope="Lume.GlassTabBar" active="metas"></x-import></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {k0:22,k1:20,k2:20,k3:30,k4:false}; }
+}
+</script>
+</body>
+</html>
