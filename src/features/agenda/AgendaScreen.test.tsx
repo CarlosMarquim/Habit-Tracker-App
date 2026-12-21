@@ -461,7 +461,8 @@ describe('mudar blocos', () => {
     bank.types = types
     await userEvent.click(botao('Estudo'))
     await userEvent.click(botao('Salvar'))
-    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    expect(await screen.findByText('Este tipo de bloco não existe mais.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Estudo' })).toBeNull())
   })
 })

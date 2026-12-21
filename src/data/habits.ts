@@ -27,12 +27,20 @@ export async function saveHabits(db: SupabaseClient, habits: HabitRecord[]): Pro
   if (error) throw error
 }
 
+/** O hábito não está no banco: foi apagado em outro aparelho. */
+export class HabitGoneError extends Error {
+  constructor() {
+    super('Este hábito não existe mais.')
+    this.name = 'HabitGoneError'
+  }
+}
+
 /** Os campos que dá para mudar de um hábito que já existe. A posição só muda por `reorderHabits`. */
 export type HabitPatch = Partial<Pick<HabitRecord, 'name' | 'icon' | 'targetText' | 'periods'>>
 
 /**
  * Muda só os campos enviados, numa linha que já existe: um hábito apagado em outro aparelho
- * não volta, e o resto da linha (que pode ter mudado lá) não é regravado.
+ * não volta (falha com `HabitGoneError`), e o resto da linha (que pode ter mudado lá) não é regravado.
  */
 export async function updateHabit(db: SupabaseClient, id: string, patch: HabitPatch): Promise<void> {
   const columns: Partial<Pick<HabitRow, 'name' | 'icon' | 'target_text' | 'periods'>> = {}
@@ -41,8 +49,9 @@ export async function updateHabit(db: SupabaseClient, id: string, patch: HabitPa
   if (patch.targetText !== undefined) columns.target_text = patch.targetText
   if (patch.periods !== undefined) columns.periods = patch.periods.map((p) => ({ start: p.start, end: p.end }))
   if (Object.keys(columns).length === 0) return
-  const { error } = await db.from('habits').update(columns).eq('id', id)
+  const { data, error } = await db.from('habits').update(columns).eq('id', id).select('id')
   if (error) throw error
+  if (data.length === 0) throw new HabitGoneError()
 }
 
 /**

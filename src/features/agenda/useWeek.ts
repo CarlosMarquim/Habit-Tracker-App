@@ -144,7 +144,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
       )
     },
     keys: KEYS,
-    explained: (error) => error instanceof WeekBlockGoneError,
+    explained: (error) => error instanceof WeekBlockGoneError || error instanceof BlockTypeGoneError,
   })
 
   const replace = useOptimistic<OfWeek & { blocks: WeekBlock[] }>({
@@ -191,7 +191,10 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
         void queryClient.invalidateQueries({ queryKey: ['baseBlocks'] })
         return
       }
-      if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+      if (error instanceof BlockTypeGoneError) {
+        toast.show({ message: error.message, icon: 'fechar' })
+        void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+      }
       throw error
     }
   }

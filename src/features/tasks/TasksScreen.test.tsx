@@ -3,13 +3,19 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from '../../app/router'
-import { deleteTask, listTasks, saveTask, updateTask } from '../../data/tasks'
+import { deleteTask, listTasks, saveTask, TaskGoneError, updateTask } from '../../data/tasks'
 import type { Task } from '../../domain/tasks'
 import { habito, seedHabitos } from '../../test/habitData'
 import { renderApp } from '../../test/render'
 
 vi.mock('../../data/supabase', () => ({ supabase: {} }))
-vi.mock('../../data/tasks', () => ({ listTasks: vi.fn(), saveTask: vi.fn(), updateTask: vi.fn(), deleteTask: vi.fn() }))
+vi.mock('../../data/tasks', async (original) => ({
+  ...(await original<typeof import('../../data/tasks')>()),
+  listTasks: vi.fn(),
+  saveTask: vi.fn(),
+  updateTask: vi.fn(),
+  deleteTask: vi.fn(),
+}))
 
 const HOJE = '2026-12-18' // sexta
 const tarefa = (id: string, title: string, due: string | null, extra: Partial<Task> = {}): Task => ({
@@ -291,6 +297,25 @@ describe('anotar', () => {
     await userEvent.click(botao('Fechar'))
     await userEvent.click(botao('Anotar tarefa'))
     expect(titulo()).toHaveValue('Segunda')
+  })
+})
+
+describe('tarefa apagada em outro aparelho', () => {
+  it('concluir explica que a tarefa não existe mais, sem o aviso geral', async () => {
+    vi.mocked(updateTask).mockRejectedValueOnce(new TaskGoneError())
+    abrir(uma)
+    await concluir('Lista 4')
+    expect(await screen.findByText('Esta tarefa não existe mais.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+  })
+
+  it('editar explica a mesma coisa e a folha continua aberta', async () => {
+    vi.mocked(updateTask).mockRejectedValueOnce(new TaskGoneError())
+    abrir(uma)
+    await userEvent.click(botao('Editar Lista 4'))
+    await userEvent.type(titulo(), '!{Enter}')
+    expect(await screen.findByText('Esta tarefa não existe mais.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
   })
 })
 

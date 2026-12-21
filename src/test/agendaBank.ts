@@ -24,6 +24,7 @@ export function resetBank(start: Partial<typeof bank> = {}) {
     bank.types = upsert(bank.types, type)
   })
   vi.mocked(agenda.updateBlockType).mockReset().mockImplementation(async (_db, id, patch) => {
+    if (!bank.types.some((t) => t.id === id)) throw new agenda.BlockTypeGoneError()
     bank.types = patchIn(bank.types, id, patch)
   })
   vi.mocked(agenda.deleteBlockType).mockReset().mockImplementation(async (_db, id) => {
@@ -35,6 +36,7 @@ export function resetBank(start: Partial<typeof bank> = {}) {
     bank.base = upsert(bank.base, block)
   })
   vi.mocked(agenda.updateBaseBlock).mockReset().mockImplementation(async (_db, id, patch) => {
+    if (!bank.base.some((b) => b.id === id)) throw new agenda.BaseBlockGoneError()
     bank.base = patchIn(bank.base, id, patch)
   })
   vi.mocked(agenda.deleteBaseBlock).mockReset().mockImplementation(async (_db, id) => {

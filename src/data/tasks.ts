@@ -16,6 +16,14 @@ export async function listTasks(db: SupabaseClient): Promise<Task[]> {
   return rows.map(taskFromRow)
 }
 
+/** A tarefa não está no banco: foi apagada em outro aparelho. */
+export class TaskGoneError extends Error {
+  constructor() {
+    super('Esta tarefa não existe mais.')
+    this.name = 'TaskGoneError'
+  }
+}
+
 /** Os campos que mudam depois de a tarefa existir. */
 export type TaskPatch = Partial<Pick<Task, 'title' | 'due' | 'completedOn'>>
 
@@ -25,10 +33,11 @@ export async function saveTask(db: SupabaseClient, task: Task): Promise<void> {
   if (error) throw error
 }
 
-/** Grava só os campos que vieram. Se a tarefa já foi apagada em outro aparelho, não a traz de volta. */
+/** Grava só os campos que vieram. Se a tarefa já foi apagada em outro aparelho, falha com `TaskGoneError`, sem trazê-la de volta. */
 export async function updateTask(db: SupabaseClient, id: string, patch: TaskPatch): Promise<void> {
-  const { error } = await db.from('tasks').update(taskPatchToRow(patch)).eq('id', id)
+  const { data, error } = await db.from('tasks').update(taskPatchToRow(patch)).eq('id', id).select('id')
   if (error) throw error
+  if (data.length === 0) throw new TaskGoneError()
 }
 
 export async function deleteTask(db: SupabaseClient, id: string): Promise<void> {

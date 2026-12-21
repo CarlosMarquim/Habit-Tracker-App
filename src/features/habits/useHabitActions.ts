@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useOptimistic } from '../../app/useOptimistic'
+import { useToast } from '../../app/useToast'
 import { useToday } from '../../app/useToday'
-import { deleteHabit, reorderHabits, saveHabits, updateHabit, type HabitPatch } from '../../data/habits'
+import { deleteHabit, HabitGoneError, reorderHabits, saveHabits, updateHabit, type HabitPatch } from '../../data/habits'
 import { habitsQuery } from '../../data/queries'
 import type { HabitRecord } from '../../data/records'
 import { supabase } from '../../data/supabase'
@@ -58,6 +59,7 @@ interface Patch {
 
 export function useHabitActions(): HabitActions {
   const today = useToday()
+  const toast = useToast()
   const habits = useQuery(habitsQuery(supabase)).data ?? []
 
   // Cada gravação leva só o que ela mesma muda: assim, uma que falha e é desfeita não carrega
@@ -82,6 +84,7 @@ export function useHabitActions(): HabitActions {
         list?.map((habit) => (habit.id === id ? { ...habit, ...patch } : habit)),
       ),
     keys: KEYS,
+    explained: (error) => error instanceof HabitGoneError,
   })
 
   const order = useOptimistic<string[]>({
@@ -111,7 +114,9 @@ export function useHabitActions(): HabitActions {
     try {
       await write
       return true
-    } catch {
+    } catch (error) {
+      // o aviso geral não sai para este erro: ele é explicado aqui
+      if (error instanceof HabitGoneError) toast.show({ message: error.message, icon: 'fechar' })
       return false
     }
   }
@@ -131,8 +136,8 @@ export function useHabitActions(): HabitActions {
       return settled(add.runAsync(records))
     },
     update: (id, patch) => settled(change.runAsync({ id, patch })),
-    archive: (habit) => change.run({ id: habit.id, patch: { periods: archiveHabit(habit, today).periods } }),
-    unarchive: (habit) => change.run({ id: habit.id, patch: { periods: unarchiveHabit(habit, today).periods } }),
+    archive: (habit) => void settled(change.runAsync({ id: habit.id, patch: { periods: archiveHabit(habit, today).periods } })),
+    unarchive: (habit) => void settled(change.runAsync({ id: habit.id, patch: { periods: unarchiveHabit(habit, today).periods } })),
     remove: (habit) => erase.run(habit.id),
     reorder: (activeIds) => order.run(activeIds),
   }

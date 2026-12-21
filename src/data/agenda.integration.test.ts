@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { materializeWeek, repeatWeek, setBlockDone, type BaseBlock } from '../domain/agenda'
 import {
+  BaseBlockGoneError,
   BlockTypeGoneError,
   BlockTypeInUseError,
   deleteBaseBlock,
@@ -110,10 +111,10 @@ describe('agenda (banco real)', () => {
     ])
 
     await deleteBaseBlock(a.db, block.id)
-    await updateBaseBlock(a.db, block.id, { weekday: 1 })
+    await expect(updateBaseBlock(a.db, block.id, { weekday: 1 })).rejects.toBeInstanceOf(BaseBlockGoneError)
     expect(await listBaseBlocks(a.db)).toEqual([])
     await deleteBlockType(a.db, type.id)
-    await updateBlockType(a.db, type.id, { name: 'De volta' })
+    await expect(updateBlockType(a.db, type.id, { name: 'De volta' })).rejects.toBeInstanceOf(BlockTypeGoneError)
     expect((await listBlockTypes(a.db)).map((t) => t.id)).toEqual([other.id])
   })
 

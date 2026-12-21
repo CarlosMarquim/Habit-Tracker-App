@@ -152,6 +152,16 @@ describe('rotina base', () => {
     expect(vi.mocked(updateBaseBlock).mock.calls.map(([, ...args]) => args)).toEqual([['a', { weekday: 5 }]])
   })
 
+  it('editar um bloco apagado em outro aparelho explica, sem o aviso geral', async () => {
+    abrir({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')] })
+    await userEvent.click(botao(/^Editar Faculdade/))
+    bank.base = []
+    await userEvent.click(botao('Sex'))
+    await userEvent.click(botao('Salvar'))
+    expect(await screen.findByText('Este bloco não está mais na rotina.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+  })
+
   it('reaberta durante uma edição que falha, a folha volta a mostrar o que está guardado', async () => {
     abrir({ types: [tipo('fac', 'Faculdade')], base: [bloco('a', 'fac')] })
     let falhar = () => {}
@@ -305,7 +315,8 @@ describe('tipo que mudou por baixo da folha', () => {
     await adicionarEm('Segunda')
     await userEvent.click(botao('Treino'))
     await enviar()
-    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    expect(await screen.findByText('Este tipo de bloco não existe mais.')).toBeInTheDocument()
+    expect(screen.queryByText(AVISO_FALHA)).toBeNull()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Treino' })).toBeNull())
     await enviar()
     expect(screen.getByRole('alert')).toHaveTextContent('Escolha um tipo de bloco.')

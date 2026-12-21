@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { archiveHabit } from '../domain/habits'
-import { deleteHabit, listDone, listHabits, reorderHabits, saveHabit, saveHabits, setHabitDone, updateHabit } from './habits'
+import { deleteHabit, HabitGoneError, listDone, listHabits, reorderHabits, saveHabit, saveHabits, setHabitDone, updateHabit } from './habits'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
 import type { HabitRecord } from './records'
 
@@ -164,7 +164,7 @@ describe('hábitos (banco real)', () => {
     expect(row.name).toBe('Novo nome')
 
     await deleteHabit(a.db, habit.id)
-    await updateHabit(a.db, habit.id, { name: 'Fantasma' }).catch(() => {})
+    await expect(updateHabit(a.db, habit.id, { name: 'Fantasma' })).rejects.toBeInstanceOf(HabitGoneError)
     expect(await listHabits(a.db)).toEqual([])
   })
 

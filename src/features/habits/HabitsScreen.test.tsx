@@ -2,7 +2,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { deleteHabit, listDone, reorderHabits, saveHabits, updateHabit } from '../../data/habits'
+import { deleteHabit, HabitGoneError, listDone, reorderHabits, saveHabits, updateHabit } from '../../data/habits'
 import type { HabitRecord } from '../../data/records'
 import type { DoneIndex } from '../../domain/habits'
 import { feitos, habito, seedHabitos } from '../../test/habitData'
@@ -271,6 +271,27 @@ it('falha ao gravar desfaz a mudança e avisa', async () => {
   expect(await screen.findByText('Não deu para salvar. Tente de novo.')).toBeInTheDocument()
   expect(screen.getByRole('checkbox', { name: /^Ler:/ })).toBeInTheDocument()
   expect(screen.getByText('2 ativos')).toBeInTheDocument()
+})
+
+it('hábito apagado em outro aparelho: arquivar explica, sem o aviso geral', async () => {
+  abrir([ler, treinar])
+  vi.mocked(updateHabit).mockRejectedValueOnce(new HabitGoneError())
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('button', { name: 'Arquivar hábito' }))
+  expect(await screen.findByText('Este hábito não existe mais.')).toBeInTheDocument()
+  expect(screen.queryByText('Não deu para salvar. Tente de novo.')).toBeNull()
+})
+
+it('hábito apagado em outro aparelho: editar explica e a folha continua aberta', async () => {
+  abrir([ler])
+  vi.mocked(updateHabit).mockRejectedValueOnce(new HabitGoneError())
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  await user.type(screen.getByLabelText('Nome'), '!')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(await screen.findByText('Este hábito não existe mais.')).toBeInTheDocument()
+  expect(screen.queryByText('Não deu para salvar. Tente de novo.')).toBeNull()
 })
 
 it('editar falha e depois arquivar dá certo: o nome que falhou não vai para o banco nem fica na tela', async () => {

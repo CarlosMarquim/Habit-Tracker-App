@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Task } from '../domain/tasks'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
-import { deleteTask, listTasks, saveTask, updateTask } from './tasks'
+import { deleteTask, listTasks, saveTask, TaskGoneError, updateTask } from './tasks'
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -57,7 +57,7 @@ describe('tarefas (banco real)', () => {
     expect(await listTasks(a.db)).toEqual([{ ...task, title: 'Outro título', due: null, completedOn: '2026-12-20' }])
 
     await deleteTask(a.db, task.id)
-    await updateTask(a.db, task.id, { completedOn: null })
+    await expect(updateTask(a.db, task.id, { completedOn: null })).rejects.toBeInstanceOf(TaskGoneError)
     expect(await listTasks(a.db)).toEqual([])
   })
 

@@ -37,6 +37,14 @@ export class WeekBlockGoneError extends Error {
   }
 }
 
+/** O bloco da rotina não está no banco: foi apagado em outro aparelho. */
+export class BaseBlockGoneError extends Error {
+  constructor() {
+    super('Este bloco não está mais na rotina.')
+    this.name = 'BaseBlockGoneError'
+  }
+}
+
 export class WeekHasDoneBlocksError extends Error {
   constructor() {
     super('Essa semana já tem bloco feito, então ela fica como está.')
@@ -63,10 +71,11 @@ export async function saveBlockType(db: SupabaseClient, type: BlockType): Promis
   if (error) throw error
 }
 
-/** Grava só os campos que vieram. Se o tipo já foi apagado em outro aparelho, não o traz de volta. */
+/** Grava só os campos que vieram. Se o tipo já foi apagado em outro aparelho, falha com `BlockTypeGoneError`, sem trazê-lo de volta. */
 export async function updateBlockType(db: SupabaseClient, id: string, patch: BlockTypePatch): Promise<void> {
-  const { error } = await db.from('block_types').update(patch).eq('id', id)
+  const { data, error } = await db.from('block_types').update(patch).eq('id', id).select('id')
   if (error) throw error
+  if (data.length === 0) throw new BlockTypeGoneError()
 }
 
 export async function deleteBlockType(db: SupabaseClient, id: string): Promise<void> {
@@ -97,10 +106,11 @@ export async function saveBaseBlock(db: SupabaseClient, block: BaseBlock): Promi
   if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
-/** Grava só os campos que vieram. Se o bloco já foi apagado em outro aparelho, não o traz de volta. */
+/** Grava só os campos que vieram. Se o bloco já foi apagado em outro aparelho, falha com `BaseBlockGoneError`, sem trazê-lo de volta. */
 export async function updateBaseBlock(db: SupabaseClient, id: string, patch: BaseBlockPatch): Promise<void> {
-  const { error } = await db.from('base_blocks').update(baseBlockPatchToRow(patch)).eq('id', id)
+  const { data, error } = await db.from('base_blocks').update(baseBlockPatchToRow(patch)).eq('id', id).select('id')
   if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
+  if (data.length === 0) throw new BaseBlockGoneError()
 }
 
 export async function deleteBaseBlock(db: SupabaseClient, id: string): Promise<void> {

@@ -3,6 +3,7 @@ import { useOptimistic } from '../../app/useOptimistic'
 import { useToast } from '../../app/useToast'
 import { useToday } from '../../app/useToday'
 import {
+  BaseBlockGoneError,
   BlockTypeGoneError,
   BlockTypeInUseError,
   deleteBaseBlock,
@@ -61,6 +62,8 @@ export interface BlockTypes {
 }
 
 export function useBlockTypes(): BlockTypes {
+  const toast = useToast()
+  const queryClient = useQueryClient()
   const query = useQuery(blockTypesQuery(supabase))
 
   const save = useOptimistic<Write<BlockType, BlockTypePatch>>({
@@ -70,7 +73,20 @@ export function useBlockTypes(): BlockTypes {
     apply: (queryClient, write) =>
       queryClient.setQueryData<BlockType[]>(['blockTypes'], (list) => list && applyWrite(list, write).sort(byName)),
     keys: [['blockTypes']],
+    explained: (error) => error instanceof BlockTypeGoneError,
   })
+
+  async function saveType(write: Write<BlockType, BlockTypePatch>) {
+    try {
+      await save.runAsync(write)
+    } catch (error) {
+      if (error instanceof BlockTypeGoneError) {
+        toast.show({ message: error.message, icon: 'fechar' })
+        void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+      }
+      throw error
+    }
+  }
 
   const remove = useOptimistic<string>({
     scope: AGENDA_SCOPE,
@@ -81,7 +97,7 @@ export function useBlockTypes(): BlockTypes {
     explained: (error) => error instanceof BlockTypeInUseError,
   })
 
-  return { query, types: query.data ?? [], saveType: save.runAsync, removeType: remove.runAsync }
+  return { query, types: query.data ?? [], saveType, removeType: remove.runAsync }
 }
 
 export interface Routine extends Omit<BlockTypes, 'query'> {
@@ -133,6 +149,7 @@ export function useRoutine(): Routine {
     apply: (queryClient, write) =>
       queryClient.setQueryData<BaseBlock[]>(['baseBlocks'], (list) => list && applyWrite(list, write).sort(byDayAndTime)),
     keys: baseKeys,
+    explained: (error) => error instanceof BlockTypeGoneError || error instanceof BaseBlockGoneError,
   })
 
   const remove = useOptimistic<string>({
@@ -170,7 +187,9 @@ export function useRoutine(): Routine {
       try {
         await save.runAsync(write)
       } catch (error) {
+        if (error instanceof BlockTypeGoneError || error instanceof BaseBlockGoneError) toast.show({ message: error.message, icon: 'fechar' })
         if (error instanceof BlockTypeGoneError) void queryClient.invalidateQueries({ queryKey: ['blockTypes'] })
+        if (error instanceof BaseBlockGoneError) void queryClient.invalidateQueries({ queryKey: ['baseBlocks'] })
         throw error
       }
     },

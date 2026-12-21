@@ -113,6 +113,16 @@ it('campo não tocado acompanha outro aparelho e não é regravado', async () =>
   expect(vi.mocked(updateBlockType).mock.calls.map(([, ...args]) => args)).toEqual([['fac', { color: 'argila' }]])
 })
 
+it('editar um tipo apagado em outro aparelho explica, sem o aviso geral', async () => {
+  abrir({ types: [tipo('fac', 'Faculdade')] })
+  await userEvent.click(botao(/Faculdade/))
+  bank.types = []
+  await userEvent.type(nome(), '!')
+  await userEvent.click(botao('Salvar'))
+  expect(await screen.findByText('Este tipo de bloco não existe mais.')).toBeInTheDocument()
+  expect(screen.queryByText(AVISO_FALHA)).toBeNull()
+})
+
 it('apagar tipo livre o tira da lista', async () => {
   abrir({ types: [tipo('fac', 'Faculdade')] })
   await userEvent.click(botao(/Faculdade/))

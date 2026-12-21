@@ -4,7 +4,7 @@ import { useToast } from '../../app/useToast'
 import { useToday } from '../../app/useToday'
 import { tasksQuery } from '../../data/queries'
 import { supabase } from '../../data/supabase'
-import { deleteTask, saveTask, updateTask, type TaskPatch } from '../../data/tasks'
+import { deleteTask, saveTask, TaskGoneError, updateTask, type TaskPatch } from '../../data/tasks'
 import type { Task } from '../../domain/tasks'
 
 /** Todas as gravações de tarefa usam o mesmo escopo: saem em ordem e se desfazem juntas. */
@@ -40,7 +40,18 @@ export function useTaskActions(): TaskActions {
     apply: (queryClient, { id, patch }) =>
       queryClient.setQueryData<Task[]>(['tasks'], (list) => list?.map((t) => (t.id === id ? { ...t, ...patch } : t))),
     keys: KEYS,
+    explained: (error) => error instanceof TaskGoneError,
   })
+
+  /** A tarefa foi apagada em outro aparelho: o aviso explica, e a lista se corrige ao reler. */
+  async function write(id: string, patch: TaskPatch) {
+    try {
+      await change.runAsync({ id, patch })
+    } catch (error) {
+      if (error instanceof TaskGoneError) toast.show({ message: error.message, icon: 'fechar' })
+      throw error
+    }
+  }
 
   const erase = useOptimistic<string>({
     scope: SCOPE,
@@ -49,13 +60,13 @@ export function useTaskActions(): TaskActions {
     keys: KEYS,
   })
 
-  const reopen = (task: Task) => change.run({ id: task.id, patch: { completedOn: null } })
+  const reopen = (task: Task) => void write(task.id, { completedOn: null }).catch(() => {}) // já avisado
 
   return {
     add: create.runAsync,
-    update: (id, patch) => change.runAsync({ id, patch }),
+    update: write,
     complete(task) {
-      change.run({ id: task.id, patch: { completedOn: today } })
+      void write(task.id, { completedOn: today }).catch(() => {}) // já avisado
       toast.show({ message: 'Tarefa concluída.', onUndo: () => reopen(task) })
     },
     reopen,
