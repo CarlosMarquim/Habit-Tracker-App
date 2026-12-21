@@ -1,6 +1,6 @@
 # Habit Tracker App
 
-> Nome provisório · **Planos 1 (fundação e regras) e 2 (banco e login) construídos e testados.** As telas chegam nos próximos planos.
+> Nome provisório · **Planos 1 (fundação e regras), 2 (banco e login) e 3 (design system) concluídos.** As telas chegam no próximo plano.
 
 Um web app instalável (PWA) que junta, num só lugar, os **hábitos diários**, a **rotina da semana**, as **tarefas** e as **metas** de ano, mês e semana. Feito para substituir o caderno de papel e a agenda separada por algo simples de abrir todo dia no celular.
 
@@ -12,9 +12,9 @@ Um foguinho motiva sem punir: deixar um hábito de lado num dia é permitido, e 
 
 O diferencial é a **simplicidade**. Ferramentas como o Notion fazem de tudo, mas confundem. Este app faz poucas coisas, e cada uma deve ser óbvia de enxergar e rápida de usar.
 
-## Identidade (em definição)
+## Identidade
 
-A vibe é de **lock-in**, de "entrar na caverna": a pessoa se fecha, foca no que importa e, meses depois, volta outra pessoa. A direção é uma interface escura, com o fogo como a luz principal, e um tom curto e sério. Nome, marca e visual próprios serão definidos num design system.
+A vibe é de **lock-in**, de "entrar na caverna": a pessoa se fecha, foca no que importa e, meses depois, volta outra pessoa. A interface é escura, com o fogo como a luz principal, um único laranja de destaque e um tom curto e sério. O visual está no design system Lume, na pasta [lume-entrega](lume-entrega/README.md). O nome "Lume" é provisório.
 
 ## Para quem
 
@@ -45,15 +45,15 @@ A tela principal. Mostra:
 
 ### Hábitos e foguinho
 
-- Hábitos **diários e sem horário**, do jeito que cada pessoa quiser: ler, rezar o terço, dieta limpa, treinar, estudar um pouco. Cada um tem nome, ícone, cor e uma meta opcional em texto ("15 minutos").
+- Hábitos **diários e sem horário**, do jeito que cada pessoa quiser: ler, rezar o terço, dieta limpa, treinar, estudar um pouco. Cada um tem nome, ícone e uma meta opcional em texto ("15 minutos").
 - Criar, editar, arquivar e marcar como feito. Dá para corrigir o dia de ontem; os anteriores ficam travados.
 - Hábitos e agenda são **independentes**: marcar um bloco da agenda não marca nenhum hábito, e vice-versa.
 - **Um foguinho só, para o dia**, no estilo Duolingo:
   - o dia **acende** se você deixar de fazer **no máximo 1 hábito** (com só 1 ou 2 hábitos, é preciso fazer todos);
   - um dia que não acende **congela** o foguinho, que não cresce mas também não apaga. Vale um congelamento por semana (de segunda a domingo);
   - se o congelamento da semana já foi usado, o próximo dia apagado faz o foguinho **recomeçar** do zero;
-  - marcos de 7, 30, 100 e 365 dias, com animações discretas.
-- **Grade do mês**: um quadradinho por hábito e por dia, como no caderno e no gráfico de contribuições do GitHub (■ feito, ✕ não feito).
+  - marcos de 7, 30, 100, 180, 365 e 730 dias, com animações discretas.
+- **Grade do mês**: um quadradinho por hábito e por dia, como no caderno e no gráfico de contribuições do GitHub (■ feito, ✕ não feito). Tocar num dia abre a lista dele; hoje e ontem podem ser marcados ali.
 
 ### Agenda (rotina da semana)
 
@@ -86,7 +86,7 @@ A tela principal. Mostra:
 
 ### Navegação
 
-Barra inferior com cinco abas, como a do WhatsApp: **Hoje · Tarefas · Hábitos · Agenda · Metas**. A ordem final sai do design system.
+Barra inferior com cinco abas, como a do WhatsApp: **Hoje · Tarefas · Hábitos · Agenda · Metas**. No computador, ela vira uma navegação lateral.
 
 ## Fora do MVP
 
@@ -107,7 +107,7 @@ Ficam para depois, se o uso real pedir:
 | Parte | Tecnologia | Por quê |
 |---|---|---|
 | Interface | React + TypeScript + Vite | O app roda inteiro no aparelho, então abre e responde rápido; o TypeScript pega erros antes de chegarem à tela |
-| Visual | Tailwind CSS + shadcn/ui | Componentes bonitos e acessíveis, que ficam no projeto e aceitam qualquer identidade visual |
+| Visual | Tailwind CSS v4 + componentes próprios (design system Lume) | Identidade própria, com cores e medidas definidas num lugar só |
 | Animações | Motion | Animações curtas e fluidas: marcar, acender o foguinho, marcos |
 | Login e banco | Supabase (Auth + Postgres) | Login pronto, banco de verdade e regras para cada usuário ver só os próprios dados |
 | Dados no app | TanStack Query (com persistência) | A marcação aparece na hora, inclusive sem internet, e sincroniza depois |

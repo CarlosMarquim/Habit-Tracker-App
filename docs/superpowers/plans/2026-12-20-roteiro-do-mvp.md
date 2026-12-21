@@ -8,7 +8,7 @@ O MVP foi dividido em 5 planos. Cada um entrega algo que funciona e pode ser tes
 |---|---|---|---|---|
 | 1 | **Fundação e regras** | Projeto criado e todas as regras do app (datas, hábitos, foguinho, grade do mês, agenda, metas, tarefas) em funções testadas, sem tela e sem banco | nada | ✅ construído e testado: `2026-12-20-plano-1-fundacao-e-regras.md` |
 | 2 | **Banco e login** | Projeto no Supabase com as tabelas do modelo de dados (spec, seção 8), políticas RLS, login por código no e-mail e Google, SMTP próprio, backup semanal e a camada de dados com TanStack Query. Inclui: tipo de bloco em uso não pode ser apagado | 1 | ✅ construído e testado: `2026-12-20-plano-2-banco-e-login.md` |
-| 3 | **Design system** | Cores, tipografia, componentes, animações e tom, a partir das referências do criador e da vibe "lock-in" (spec, seção 7). Sai de uma conversa própria, não de código | nada | a conversar |
+| 3 | **Design system** | Cores, tipografia, componentes, animações e tom, a partir das referências do criador e da vibe "lock-in" (spec, seção 7). Sai de uma conversa própria, não de código | nada | ✅ aprovado em 2026-12-21: pasta `lume-entrega/` e spec, seção 7 |
 | 4 | **Telas** | Hoje, Tarefas, Hábitos (com a grade), Agenda, Metas, navegação, Ajustes e primeiro uso | 1, 2 e 3 | a escrever. Inclui mutações otimistas (a marcação aparece na hora, antes de o banco responder) |
 | 5 | **Instalação, offline e amigos** | PWA instalável, fila offline, publicação na Vercel, testes no iPhone e a lista do que fazer antes de convidar amigos | 4 | a escrever. Inclui: Site URL e Redirect URL da Vercel no Supabase, e testar o login do Google dentro do app instalado no iPhone |
 
@@ -24,6 +24,18 @@ Os planos 1, 2 e 3 são independentes: dá para começar a construção enquanto
 - `blocksForWeek` e `needsOwnCopy` aceitam `null`. Os ids materializados `${base.id}@${date}` são texto: aceitar como chave ou remapear ao salvar a cópia.
 - Não mutar arrays devolvidos (`blocksForWeek` devolve `stored.blocks`; `carryOver` compartilha `linkedTypeIds`), o que é importante com o cache do TanStack Query.
 - Plano 4: usar `canToggleHabit` em todo toque de marcação; passar `autoDoneById` para `pendingGoals`; decidir se `carryOver` mantém `parentId` quando o novo período sai do período da meta-mãe.
+
+## Requisitos herdados do plano 3 (para os planos 4 e 5)
+
+- Copiar `theme.css` e `bundle.css` para `src/styles/` e escrever os componentes em `.tsx`; `referencia/bundle.js` é só consulta. Trocar os ícones provisórios por Lucide.
+- Não levar `fireNeed` e `fireMissing` para o app: o foguinho já está em `src/domain/streak.ts`.
+- Acrescentar os marcos de 180 e 730 dias em `MILESTONES` (`src/domain/streak.ts`); um teste atual espera que 730 não seja marco.
+- Criar no domínio o contador "Dia N na caverna" (spec, 6.2, regra 12).
+- O tema "automático" é `system` no banco e `auto` em `theme.ts`: usar um nome só. Trocar também a chave `lume-theme`, já que o nome é provisório.
+- Hábito sem cor: a coluna `color` de hábitos é obrigatória no banco. Gravar um valor fixo até a próxima migração, que remove a coluna.
+- Os tipos de bloco guardam a cor pelo nome (`ardosia`, `musgo`…), não em hexadecimal, porque ela muda conforme o tema.
+- Reordenar hábitos também por "Subir" e "Descer".
+- Plano 5: ícones, manifest e telas de abertura já estão em `lume-entrega/public`; testar a abertura nos dois temas num iPhone. Tratar "sair da conta" com ações na fila (spec, 6.11).
 
 ## Requisitos herdados do plano 2 (para os planos 4 e 5)
 

@@ -1,8 +1,8 @@
 # Habit Tracker App: design do MVP
 
 - **Data:** 2026-12-20
-- **Status:** aprovado pelo criador em 2026-12-20; revisado no mesmo dia (análise de lacunas e lista de tarefas)
-- **Próximos passos:** plano de construção; design system visual (seção 7)
+- **Status:** aprovado pelo criador em 2026-12-20; revisado no mesmo dia (análise de lacunas e lista de tarefas); decisões do design system registradas em 2026-12-21
+- **Próximos passos:** plano 4 (telas)
 
 ## 1. Intenção
 
@@ -63,16 +63,18 @@ O criador deixou a decisão técnica com o Claude, pedindo a melhor qualidade po
 
 O **Expo (React Native)** foi descartado porque a versão web, que é o produto principal agora, é a parte mais fraca dele. Para as lojas, o caminho é o **Capacitor**, que empacota o app da abordagem B sem reescrevê-lo.
 
-**Stack:** React + TypeScript + Vite · Tailwind CSS + shadcn/ui (ícones Lucide) · Motion · Supabase (Auth + Postgres com RLS) · TanStack Query com persistência e fila de mutações offline · vite-plugin-pwa · React Router · date-fns (locale pt-BR, semana começando na segunda) · Vercel · Vitest + Playwright · Capacitor (no futuro, para as lojas).
+**Stack:** React + TypeScript + Vite · Tailwind CSS v4 + componentes próprios do design system Lume (seção 7; Radix nas folhas e nos diálogos; ícones Lucide) · Motion · Supabase (Auth + Postgres com RLS) · TanStack Query com persistência e fila de mutações offline · vite-plugin-pwa · React Router · date-fns (locale pt-BR, semana começando na segunda) · Vercel · Vitest + Playwright · Capacitor (no futuro, para as lojas).
 
 ## 6. Comportamento
 
 ### 6.1 Hábitos
 
 - **Sempre diários e sem horário.** Qualquer coisa pode ser hábito: ler 15 minutos, rezar o terço, dieta limpa, treinar, "estudar um pouco" (aula, projeto ou programar, desde que tenha feito algo no dia).
-- **Campos:** nome, ícone, cor, meta opcional em texto ("15 minutos"; aparece junto ao nome, sem cronômetro) e ordem.
+- **Campos:** nome, ícone, meta opcional em texto ("15 minutos"; aparece junto ao nome, sem cronômetro) e ordem. O hábito não tem cor própria: todo "feito" usa o laranja do fogo.
+- **Ordem:** vale na lista, na tela Hoje e na grade do mês.
+- **Na lista,** cada hábito mostra o total do mês ("14/20"), nunca uma sequência só dele.
 - **Ações:** criar, editar, reordenar, arquivar, desarquivar, marcar e desmarcar.
-- **Apagar:** só no dia em que o hábito foi criado, para desfazer um engano. Depois disso, só arquivar: como o foguinho é recalculado a partir do histórico, apagar um hábito antigo mudaria dias que já passaram.
+- **Apagar:** só no dia em que o hábito foi criado, para desfazer um engano. Depois disso, só arquivar: como o foguinho é recalculado a partir do histórico, apagar um hábito antigo mudaria dias que já passaram. Pede confirmação e remove também a marcação do dia.
 - **Estado num dia:** feito ou não feito. Enquanto o dia não termina, o que falta fica **pendente**; depois que termina, o que não foi marcado vira **não feito** (✕).
 - **Edição:** hoje e ontem. Os dias anteriores ficam só para leitura. Além disso, só dá para marcar um hábito num dia em que ele estava ativo: não antes da criação e não durante um período arquivado.
 - **Ciclo de vida:**
@@ -92,7 +94,9 @@ O **Expo (React Native)** foi descartado porque a versão web, que é o produto 
 7. O dia vira à **meia-noite**, no fuso atual do aparelho. Quem ler depois da meia-noite marca em "ontem".
 8. Durante o dia, nada é falha ainda: o dia só pode acender. O número exibido é a sequência até ontem, mais 1 se hoje já acendeu.
 9. Corrigir ontem recalcula a sequência. A sequência é sempre **derivada do histórico de registros**, que é a fonte da verdade, nunca um contador solto.
-10. **Marcos:** 7, 30, 100 e 365 dias, com animações discretas.
+10. **Marcos:** 7, 30, 100, 180, 365 e 730 dias, com animações discretas.
+11. **Brasa** é o nome, na interface, do dia congelado. Brasa e recomeço falam sempre de **ontem**: hoje só pode estar pendente ou aceso, e, quando hoje acende, o topo mostra o fogo aceso.
+12. **"Dia N na caverna"** conta os dias corridos desde o primeiro dia com hábito ativo, que é o dia 1. Nunca zera, nem quando o fogo recomeça.
 
 **Algoritmo de referência**
 
@@ -121,8 +125,8 @@ hoje (com as mesmas definições de H e tol):
 - As linhas são os hábitos ativos no mês e as colunas, os dias.
 - Estados: ■ feito, ✕ não feito (dia que já passou), vazio (hoje pendente ou dia futuro) e neutro (antes de o hábito existir, no dia da criação sem marcação ou durante um período arquivado). Dia em que o hábito não estava ativo é sempre neutro, mesmo que exista uma marca perdida nele.
 - Uma linha extra mostra o estado de cada dia: aceso, congelado ou apagado.
-- Dá para navegar entre os meses. Tocar num quadrado de hoje ou de ontem alterna o estado, desde que o hábito estivesse ativo naquele dia (quadrados neutros não respondem ao toque).
-- Fazer 31 colunas caberem no celular fica para o design system.
+- Dá para navegar entre os meses.
+- **A grade é só leitura.** Com 31 colunas no celular, cada quadradinho fica pequeno demais para marcar com precisão. Tocar num dia abre a **folha do dia**, com os hábitos em linhas grandes: ali, hoje e ontem podem ser marcados (hábitos neutros não respondem ao toque), e os dias anteriores aparecem travados. Setas na folha passam de um dia para o outro.
 
 ### 6.4 Agenda
 
@@ -176,18 +180,19 @@ Servem para o que aparece de repente e tem prazo: o trabalho que o professor pas
 - **Anotar:** tocar no "+", escrever e, se quiser, escolher o prazo com atalhos (hoje, amanhã, semana que vem ou um dia específico).
 - **Lista completa na aba Tarefas,** agrupada por prazo: atrasadas, hoje, amanhã, esta semana, mais tarde e sem prazo.
 - **Concluir** custa 1 toque e dá para desfazer. As concluídas vão para um grupo recolhido. Também dá para editar e apagar.
-- **Uma tarefa atrasada** aparece destacada, sem punição. Tarefas não afetam o foguinho.
+- **Uma tarefa atrasada** sobe para o grupo "Ficaram para trás", com uma etiqueta neutra ("Desde quinta"), sem vermelho e sem punição. Tarefas não afetam o foguinho.
+- **"Semana que vem"** é a próxima segunda-feira. O "Desfazer" de uma tarefa concluída fica visível por 8 segundos.
 - **Tarefa ou meta:** tarefa é uma obrigação com prazo ("Trabalho de Redes, até quarta"); meta da semana é o que a pessoa decide conquistar ("terminar o trabalho de Redes já nesta semana"). As duas podem existir juntas, sem ligação entre elas.
-- O layout final da aba sai do design system.
 
 ### 6.7 Tela Hoje
 
-É a tela mais importante: enxuta, para ser entendida de relance.
+É a tela mais importante: enxuta, para ser entendida de relance. **Ordem:** fogo → marcar ontem → hábitos → rotina → tarefas urgentes → metas da semana. A ação principal é o botão "+", que anota uma tarefa.
 
 - **Topo:**
-  - o foguinho (aceso ou pendente), os quadradinhos dos hábitos e a contagem ("3/5");
+  - o foguinho, a sequência, o "Dia N na caverna", os quadradinhos dos hábitos e a contagem ("3/5");
   - o aviso "falta N para acender";
   - a situação do congelamento da semana (disponível ou já usado), para a pessoa saber o que acontece se o dia não acender.
+- **Hábitos:** a lista do dia, com marcação em 1 toque no próprio lugar.
 - **Rotina do dia:** os blocos em ordem, com o atual destacado e marcação de feito.
 - **Tarefas urgentes:** as atrasadas e as que vencem hoje e amanhã, com conclusão em 1 toque. Se não houver nenhuma, a seção não aparece.
 - **Resumo das metas da semana:** barras de progresso, com acesso de 1 toque às metas do mês.
@@ -195,7 +200,7 @@ Servem para o que aparece de repente e tem prazo: o trabalho que o professor pas
 
 ### 6.8 Navegação
 
-- **Barra inferior com cinco abas,** como a do WhatsApp: Hoje · Tarefas · Hábitos (lista e grade do mês) · Agenda (semana, rotina base e tipos de bloco) · Metas (semana, mês e ano). A ordem final sai do design system.
+- **Barra inferior com cinco abas,** como a do WhatsApp: Hoje · Tarefas · Hábitos (lista e grade do mês) · Agenda (semana, rotina base e tipos de bloco) · Metas (semana, mês e ano). No computador, a partir de 1024 px, ela vira uma navegação lateral.
 - Ir de Hoje às metas da semana ou do mês custa 1 toque.
 - Os **Ajustes** (nome, tema, sair da conta) ficam num ícone no topo da tela Hoje.
 
@@ -231,34 +236,49 @@ Cada tela vazia explica, em uma frase, o que fazer ali.
 
   As ações vão para uma fila e são enviadas quando a conexão volta.
 - **No iPhone não há sincronização em segundo plano:** a fila é enviada na próxima vez que o app estiver aberto com conexão. Até lá, essas ações não aparecem em outros aparelhos.
-- **Exige internet, com aviso claro:** criar e editar hábitos, a rotina base, as semanas e as metas, e editar ou apagar tarefas.
+- **Exige internet, com aviso claro:** criar, editar e reordenar hábitos, a rotina base, as semanas e as metas, e editar ou apagar tarefas.
+- **Sair da conta com ações na fila:** o app avisa quantas ainda não foram enviadas e recomenda esperar a conexão. Sair mesmo assim é possível, com confirmação, e descarta essas ações.
 - **Conflito entre aparelhos:** vale a última alteração, registro a registro.
 
-## 7. Visual e identidade (a definir no design system)
+## 7. Visual e identidade
 
-O visual será definido num **design system** próprio antes de construir as telas: cores, tipografia, espaçamentos, componentes e animações. Ele vai partir de referências que o criador vai reunir, inclusive a estética do iPhone.
+O visual foi definido no **design system Lume** (nome provisório), feito pelo criador no Claude Design e aprovado em 2026-12-21.
 
-**Requisitos já definidos**
-- Limpo e moderno, com boa tipografia.
-- Modos escuro e claro. O padrão sai do design system; a identidade aponta para o escuro.
+**Onde está**
+- `lume-entrega/`: a entrega para o código (cores e medidas em `src/styles/theme.css`, estilos dos componentes em `src/styles/bundle.css`, referência dos 39 componentes, ícones e telas de abertura). O `README.md` da pasta explica os princípios.
+- [Design system](https://claude.ai/artifact/5fH6doKHUA3ADz7Fobs6KS) e [telas aprovadas](https://claude.ai/artifact/Y2n71gt5JAg4faxFKLv1AY).
+
+Se a entrega e este documento discordarem sobre uma **regra** do app, vale este documento. Em especial, o cálculo do foguinho é o de 6.2 (já pronto em `src/domain`), não as funções `fireNeed` e `fireMissing` da entrega.
+
+**Decisões**
+- **Cor:** preto real em camadas e um único destaque, o laranja do fogo, reservado ao fogo, ao feito, ao agora, ao progresso e ao botão principal. Seis cores discretas, só para os tipos de bloco da agenda, sempre junto do nome do tipo.
+- **Vermelho:** só para apagar. Nunca em falha, atraso ou erro de campo.
+- **Temas:** escuro é a identidade principal; claro e automático (segue o aparelho) ficam nos Ajustes. O padrão é automático.
+- **Letra:** a do sistema (SF Pro no iPhone), com números arredondados e de largura fixa.
+- **Vidro:** só no que flutua (barra de abas, "+", cabeçalho fixo e topo das folhas).
+- **Movimento:** curto e físico, sem repetição. Com "reduzir movimento", tudo vira um esmaecimento breve.
+- **Tela de carregamento:** só aparece depois de 150 ms de espera.
+- **Confirmações:** abrem com o foco em "Cancelar".
+
+**Requisitos**
 - Animações curtas ao marcar, ao acender o foguinho e nos marcos, respeitando a preferência "reduzir movimento".
 - **Acessibilidade:**
-  - contraste mínimo AA, com cuidado redobrado na interface escura e no laranja do fogo;
-  - áreas de toque de pelo menos 44 px;
+  - contraste mínimo AA (4,5:1) nos textos e 3:1 nos elementos gráficos, nos dois temas;
+  - áreas de toque de pelo menos 44 px. Exceções: os dias da grade do mês, que têm as setas da folha do dia como alternativa, e o calendário em telas com menos de 360 px;
+  - reordenar hábitos também por "Subir" e "Descer", para quem não consegue arrastar;
   - rótulos para leitores de tela, como "Leitura, terça 22, feito".
 - Pensado primeiro para o celular; no computador, o layout se adapta.
 - Interface em português do Brasil.
 
 **A vibe, nas palavras do criador:** "modo caverna", "lock-in". A vida está bagunçada, o dia vai embora no celular, sem disciplina, longe dos próprios sonhos. A pessoa decide dar um jeito e "entra na caverna": sozinha, no escuro, faz acontecer por pura disciplina, aconteça o que acontecer. Some por 6 meses, 1 ano, 2 anos, e volta outra pessoa, disciplinada e com as próprias conquistas. Quem transforma é a pessoa; o app é a ferramenta dessa jornada.
 
-**Ideias aprovadas em princípio** (o criador gostou de todas; os detalhes saem do design system, e nenhuma entra no MVP sem ser confirmada lá):
+**O que saiu dessa vibe para o app**
 - interface escura, com o fogo como a luz quente principal da tela;
 - o congelamento vira **brasa**: o fogo baixa, mas não apaga;
 - a retomada vira "voltar para a caverna", sem punir;
-- um contador da jornada, "Dia N na caverna", que nunca zera, ao lado do fogo, que pode apagar;
-- marcos também em 180 dias (6 meses) e 730 dias (2 anos);
+- o contador "Dia N na caverna", que nunca zera, ao lado do fogo, que pode apagar;
 - as metas do ano apresentadas como "quem você vai ser quando sair da caverna";
-- tom curto, sério e direto ("Dia 47. Fogo aceso." / "Brasa. Amanhã você reacende."), sem ser cruel nem fofo.
+- tom curto, sério e direto ("Dia 47. Fogo aceso." / "Brasa. Hoje você reacende."), sem ser cruel nem fofo.
 
 **Nome e marca:** serão próprios do criador, definidos depois. Não usar nada do Batman (nome, símbolo, "Batcaverna", que são marcas da DC Comics) nem o nome "Modo Caverna", que já pertence a um [app brasileiro](https://apps.apple.com/app/id6544803387).
 
@@ -267,7 +287,7 @@ O visual será definido num **design system** próprio antes de construir as tel
 Toda entidade pertence a um usuário, e só ele pode lê-la ou alterá-la.
 
 - **Perfil:** nome e tema.
-- **Hábito:** nome, ícone, cor, meta em texto (opcional), ordem e períodos de atividade (início e fim opcional). Criar abre o primeiro período; arquivar fecha o atual; desarquivar abre um novo.
+- **Hábito:** nome, ícone, meta em texto (opcional), ordem e períodos de atividade (início e fim opcional). Criar abre o primeiro período; arquivar fecha o atual; desarquivar abre um novo.
 - **Registro de hábito:** hábito, data (de calendário, sem hora) e feito. A ausência de registro significa não feito.
 - **Tipo de bloco:** nome e cor.
 - **Bloco da rotina base:** dia da semana, início, fim, tipo e detalhe padrão (opcional).
