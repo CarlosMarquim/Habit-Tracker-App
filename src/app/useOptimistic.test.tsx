@@ -168,3 +168,146 @@ it('runAsync rejeita para quem chamou poder reagir', async () => {
   await banco.pedidos[0].responder(erro)
   await waitFor(() => expect(onRejeitado).toHaveBeenCalledWith(erro))
 })
+
+/*
+ * Filas com falhas. Cada gravação acrescenta o seu número à lista, então o cache mostra quais ficaram e em
+ * que ordem. A releitura nunca responde: o que está no cache no fim veio só do desfazer.
+ */
+type Acao = 'lista' | 'total' | 'nova'
+
+function Fila({ banco, ler }: { banco: ReturnType<typeof filaFalsa>['gravar']; ler: () => Promise<never> }) {
+  const { data: lista } = useQuery<number[]>({ queryKey: ['lista'], queryFn: ler })
+  useQuery<number>({ queryKey: ['total'], queryFn: ler })
+  const naLista = useOptimistic<number>({
+    scope: 'fila',
+    mutate: banco,
+    apply: (qc, n) => qc.setQueryData<number[]>(['lista'], (antes = []) => [...antes, n]),
+    keys: [['lista']],
+  })
+  const noTotal = useOptimistic<number>({
+    scope: 'fila',
+    mutate: banco,
+    apply: (qc, n) => qc.setQueryData<number>(['total'], (antes = 0) => antes + n),
+    keys: [['total']],
+  })
+  const emNova = useOptimistic<number>({
+    scope: 'fila',
+    mutate: banco,
+    apply: (qc, n) => qc.setQueryData(['nova', n], n),
+    keys: [['nova']],
+  })
+  const acoes: Record<Acao, (n: number) => void> = { lista: naLista.run, total: noTotal.run, nova: emNova.run }
+  return (
+    <>
+      <p data-testid="lista">{lista?.join(' ')}</p>
+      {(['lista', 'total', 'nova'] as const).flatMap((acao) =>
+        [1, 2, 3].map((n) => (
+          <button key={acao + n} onClick={() => acoes[acao](n)}>{`${acao} ${n}`}</button>
+        )),
+      )}
+    </>
+  )
+}
+
+function filaFalsa() {
+  const respostas: { ok: () => void; falha: () => void }[] = []
+  return {
+    respostas,
+    gravar: () =>
+      new Promise<void>((resolve, reject) => {
+        respostas.push({ ok: resolve, falha: () => reject(new Error('recusado')) })
+      }),
+  }
+}
+
+function abrirFila() {
+  const { respostas, gravar } = filaFalsa()
+  const ler = vi.fn(() => new Promise<never>(() => {}))
+  const { queryClient } = renderApp(<Fila banco={gravar} ler={ler} />, { seed: [[['lista'], [0]], [['total'], 10]] })
+  let proxima = 0
+  return {
+    ler,
+    queryClient,
+    /** Responde a gravação mais antiga ainda sem resposta. */
+    responder: (como: 'ok' | 'falha') => agir(() => respostas[proxima++][como]()),
+    lista: () => queryClient.getQueryData(['lista']),
+    total: () => queryClient.getQueryData(['total']),
+  }
+}
+
+it('duas gravações seguidas que falham voltam ao valor do começo da fila', async () => {
+  const { responder, lista } = abrirFila()
+  await tocar('lista 1')
+  await tocar('lista 2')
+  await responder('falha')
+  expect(screen.getByTestId('lista')).toHaveTextContent('0 2') // a 2ª, pendente, continua na tela
+  await responder('falha')
+  expect(lista()).toEqual([0])
+})
+
+it('certo, falha, falha: fica só a 1ª', async () => {
+  const { responder, lista } = abrirFila()
+  for (const n of [1, 2, 3]) await tocar(`lista ${n}`)
+  await responder('ok')
+  await responder('falha')
+  expect(lista()).toEqual([0, 1, 3])
+  await responder('falha')
+  expect(lista()).toEqual([0, 1])
+})
+
+it('certo, falha, certo: ficam a 1ª e a 3ª, na ordem', async () => {
+  const { responder, lista } = abrirFila()
+  for (const n of [1, 2, 3]) await tocar(`lista ${n}`)
+  await responder('ok')
+  await responder('falha')
+  await responder('ok')
+  expect(lista()).toEqual([0, 1, 3])
+})
+
+it('duas telas no mesmo escopo, com chaves diferentes: desfaz e refaz as chaves das duas', async () => {
+  const { responder, lista, total, ler } = abrirFila()
+  await tocar('lista 1')
+  await tocar('total 2')
+  await tocar('lista 3')
+  await responder('falha')
+  expect([lista(), total()]).toEqual([[0, 3], 12])
+  await responder('falha')
+  expect([lista(), total()]).toEqual([[0, 3], 10])
+  expect(ler).not.toHaveBeenCalled()
+  await responder('ok')
+  expect([lista(), total()]).toEqual([[0, 3], 10])
+  expect(ler).toHaveBeenCalledTimes(2) // uma releitura por chave
+})
+
+it('uma fila nova, depois de outra que falhou, parte do valor atual', async () => {
+  const { responder, lista } = abrirFila()
+  await tocar('lista 1')
+  await responder('falha')
+  await tocar('lista 2')
+  await responder('ok')
+  await tocar('lista 3')
+  await responder('falha')
+  expect(lista()).toEqual([0, 2])
+})
+
+it('desfazer também tira do cache o que a gravação criou do zero', async () => {
+  const { responder, queryClient } = abrirFila()
+  await tocar('nova 1')
+  expect(queryClient.getQueryData(['nova', 1])).toBe(1)
+  await responder('falha')
+  expect(queryClient.getQueryData(['nova', 1])).toBeUndefined()
+})
+
+it('trocar de conta no meio: a falha antiga não traz de volta dados da conta anterior', async () => {
+  const { responder, queryClient, lista } = abrirFila()
+  await tocar('lista 1')
+  await agir(() => {
+    queryClient.clear() // o que o main.tsx faz ao trocar de conta
+    queryClient.setQueryData(['lista'], [7])
+  })
+  await tocar('lista 2')
+  await responder('falha') // a da conta anterior
+  expect(lista()).toEqual([7, 2])
+  await responder('falha')
+  expect(lista()).toEqual([7])
+})
