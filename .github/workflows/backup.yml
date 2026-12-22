@@ -42,7 +42,7 @@ jobs:
           test -s "backup-${DAY}.sql.gpg"
 
       - name: Enviar só o arquivo criptografado
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: backup-${{ env.DAY }}
           path: backup-${{ env.DAY }}.sql.gpg
