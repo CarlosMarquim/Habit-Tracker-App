@@ -9,6 +9,7 @@ import { Skeleton } from '../../ui/Skeleton'
 import { BlockSheet } from '../agenda/BlockSheet'
 import { useRoutine } from '../agenda/useRoutine'
 import { StepHeader } from './StepHeader'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
 
@@ -27,6 +28,7 @@ export function RoutineStep({ onDone }: { onDone: () => void }) {
   return (
     <>
       <StepHeader step={2} title="Sua rotina base" text="Opcional. A semana se repete sozinha." />
+      <NeedsInternet text="Para editar a rotina, conecte-se à internet." />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="lista" />}>
         {WEEKDAYS.map((weekday) => (
           <ListRow

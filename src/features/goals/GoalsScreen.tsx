@@ -18,6 +18,7 @@ import { LAYERS } from './layers'
 import { ProgressSheet } from './ProgressSheet'
 import { useParentOptions } from './useGoalLinks'
 import { useGoals } from './useGoals'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 /** No endereço: `/metas?camada=mes`. Sem nada, abre a semana. */
 const PARAM: Record<GoalLayer, string> = { week: 'semana', month: 'mes', year: 'ano' }
@@ -65,6 +66,7 @@ export function GoalsScreen() {
   return (
     <>
       <ScreenHeader title="Metas" action={{ icon: 'mais', label: 'Criar meta', onClick: create }} />
+      <NeedsInternet text="Para editar as metas, conecte-se à internet." />
       <SegmentedControl label="Camada das metas" options={LAYERS} value={layer} onChange={(value) => show(value as GoalLayer)} />
       <PeriodNav
         label={periodTitle(layer, period, today)}

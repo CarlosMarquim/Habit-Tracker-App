@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import type { QueryKey } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteBaseBlock, deleteUndoneWeek, saveBaseBlock, saveBlockType, updateBaseBlock } from '../../data/agenda'
 import { bank, bloco, resetBank, semana, tipo } from '../../test/agendaBank'
@@ -486,4 +487,11 @@ it('da Agenda se chega à rotina base, e dela aos tipos', async () => {
   expect(screen.getByRole('heading', { level: 1, name: 'Tipos de bloco' })).toBeInTheDocument()
   await userEvent.click(botao('Voltar'))
   expect(screen.getByRole('heading', { level: 1, name: 'Rotina base' })).toBeInTheDocument()
+})
+
+it('rotina base sem internet explica', async () => {
+  abrir()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Para editar a rotina, conecte-se à internet.')).toBeInTheDocument()
 })

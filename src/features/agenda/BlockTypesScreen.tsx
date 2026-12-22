@@ -9,6 +9,7 @@ import { ScreenHeader } from '../../ui/ScreenHeader'
 import { Skeleton } from '../../ui/Skeleton'
 import { BlockTypeSheet } from './BlockTypeSheet'
 import { useBlockTypes } from './useRoutine'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 /** Os tipos de bloco (Tipos), com o nome e a cor de cada um. */
 export function BlockTypesScreen() {
@@ -24,6 +25,7 @@ export function BlockTypesScreen() {
         onBack={() => void navigate('/agenda/rotina')}
         action={{ icon: 'mais', label: 'Criar tipo', onClick: () => setSheet({ type: null }) }}
       />
+      <NeedsInternet text="Para editar a rotina, conecte-se à internet." />
       <QueryBoundary queries={[query]} skeleton={<Skeleton variant="lista" />}>
         {types.length === 0 ? (
           <EmptyState icon="agenda" text="Os tipos dão nome e cor aos blocos da agenda." actionLabel="Criar o primeiro tipo" onAction={() => setSheet({ type: null })} />

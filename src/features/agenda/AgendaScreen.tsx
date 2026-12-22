@@ -22,6 +22,7 @@ import { DurationSheet } from './DurationSheet'
 import { EmptyWeekNotice } from './EmptyWeekNotice'
 import { useWeek } from './useWeek'
 import { WeekBlocks, type WeekBlocksProps } from './WeekBlocks'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 /** A aba Agenda: uma semana de cada vez (Agenda, AgendaPassada, AgendaVazia). */
 export function AgendaScreen() {
@@ -39,6 +40,7 @@ export function AgendaScreen() {
   return (
     <>
       <ScreenHeader title="Agenda" action={{ icon: 'repetir', label: 'Rotina base e tipos', onClick: () => void navigate('/agenda/rotina') }} />
+      <NeedsInternet text="Sem internet, dá para marcar os blocos. Para editar a semana, conecte-se à internet." />
       <PeriodNav label={weekRange(start)} prevLabel="Semana anterior" nextLabel="Próxima semana" onPrev={() => go(-7)} onNext={() => go(7)} />
       {/* key: uma folha aberta é de um bloco daquela semana, e não passa para outra */}
       <WeekView key={start} start={start} />

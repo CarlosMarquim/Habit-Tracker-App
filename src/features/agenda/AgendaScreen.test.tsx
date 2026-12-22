@@ -2,7 +2,7 @@
 import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { ensureWeekCopy, getStoredWeek, refillEmptyWeek, replaceWeek, saveWeekBlock, updateWeekBlock } from '../../data/agenda'
 import { listTasks, updateTask } from '../../data/tasks'
@@ -580,4 +580,11 @@ it('pelo topo se chega à rotina base e aos tipos', async () => {
   await userEvent.click(botao('Rotina base e tipos'))
   expect(screen.getByRole('heading', { level: 1, name: 'Rotina base' })).toBeInTheDocument()
   expect(await screen.findByRole('button', { name: 'Tipos de bloco' })).toBeInTheDocument()
+})
+
+it('semana sem internet: dá para marcar, editar exige conexão', async () => {
+  abrir()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Sem internet, dá para marcar os blocos. Para editar a semana, conecte-se à internet.')).toBeInTheDocument()
 })

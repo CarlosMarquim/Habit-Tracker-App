@@ -11,6 +11,7 @@ import { IconPicker } from '../../ui/IconPicker'
 import { Sheet } from '../../ui/Sheet'
 import { TextField } from '../../ui/TextField'
 import { useHabitActions, type HabitSuggestion } from './useHabitActions'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 export interface HabitSheetProps {
   open: boolean
@@ -102,6 +103,7 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
       saveLabel={saving ? 'Salvando...' : 'Salvar'}
       saveDisabled={saving}
     >
+      <NeedsInternet text="Para editar os hábitos, conecte-se à internet." />
       <form
         id={formId}
         className="grid gap-4"

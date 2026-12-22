@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { useQuery } from '@tanstack/react-query'
+import { onlineManager, useQuery } from '@tanstack/react-query'
 import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -58,5 +58,32 @@ describe('QueryBoundary', () => {
   it('consulta desligada não conta como carregando', () => {
     renderApp(<Tela ler={async () => 'Ana'} enabled={false} />)
     expect(screen.getByText('Conteúdo: nada')).toBeInTheDocument()
+  })
+})
+
+describe('QueryBoundary sem internet', () => {
+  afterEach(() => act(() => onlineManager.setOnline(true)))
+
+  it('consulta pausada sem dado mostra o aviso, não o esqueleto', () => {
+    vi.useFakeTimers()
+    onlineManager.setOnline(false)
+    renderApp(<Tela ler={async () => 'Ana'} />)
+    act(() => vi.advanceTimersByTime(500))
+    expect(screen.getByText('Sem conexão. Isto aparece quando a internet voltar.')).toBeInTheDocument()
+    expect(screen.queryByText('Esqueleto')).toBeNull()
+  })
+
+  it('consulta pausada com dado guardado mostra a tela', () => {
+    onlineManager.setOnline(false)
+    renderApp(<Tela ler={async () => 'Ana'} />, { seed: [[['nome'], 'Ana']] })
+    expect(screen.getByText('Conteúdo: Ana')).toBeInTheDocument()
+  })
+
+  it('quando a internet volta, o conteúdo aparece', async () => {
+    onlineManager.setOnline(false)
+    renderApp(<Tela ler={async () => 'Ana'} />)
+    expect(screen.getByText(/Sem conexão/)).toBeInTheDocument()
+    act(() => onlineManager.setOnline(true))
+    expect(await screen.findByText('Conteúdo: Ana')).toBeInTheDocument()
   })
 })

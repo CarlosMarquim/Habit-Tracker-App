@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button'
 import { ConfirmDialog } from '../../ui/ConfirmDialog'
 import { TaskSheet, type TaskFields } from './TaskSheet'
 import { useTaskActions } from './useTasks'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 export interface EditTaskSheetProps {
   /** A tarefa como estava ao abrir a folha: dá o id e o texto da pergunta de apagar. */
@@ -76,6 +77,7 @@ export function EditTaskSheet({ task, current, unsaved, onUnsaved, onSaved, onCl
       onSubmit={(fields) => void save(fields)}
       onClose={close}
     >
+      <NeedsInternet text="Para editar ou apagar a tarefa, conecte-se à internet." />
       <Button variant="destructive" fullWidth loading={busy === 'deleting'} loadingLabel="Apagando..." disabled={busy !== null} onClick={() => setConfirming(true)}>
         Apagar tarefa
       </Button>

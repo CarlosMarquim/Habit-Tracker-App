@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi, onTestFinished } from 'vitest'
 import { deleteHabit, HabitGoneError, listDone, reorderHabits, saveHabits, updateHabit } from '../../data/habits'
 import type { HabitRecord } from '../../data/records'
 import type { DoneIndex } from '../../domain/habits'
@@ -408,4 +409,14 @@ it('editar: se a gravação falha, a folha segue aberta e tentar de novo manda o
   await user.click(screen.getByRole('button', { name: 'Salvar' }))
   await waitFor(() => expect(updateHabit).toHaveBeenCalledTimes(2))
   expect(updateHabit).toHaveBeenLastCalledWith(expect.anything(), 'ler', { name: 'Ler mais' })
+})
+
+it('sem internet, a lista e a folha explicam que editar exige conexão', async () => {
+  abrir([ler])
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  const aviso = 'Para editar os hábitos, conecte-se à internet.'
+  expect(await screen.findByText(aviso)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Editar Ler' }))
+  expect(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByText(aviso)).toBeInTheDocument()
 })

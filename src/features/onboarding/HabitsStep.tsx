@@ -8,6 +8,7 @@ import { ListRow } from '../../ui/ListRow'
 import { HabitSheet } from '../habits/HabitSheet'
 import { useHabitActions } from '../habits/useHabitActions'
 import { StepHeader } from './StepHeader'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 /** Passo 1: escolher os primeiros hábitos, gravados todos juntos em "Continuar". */
 export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: { choices: Choices; onDone: () => void }) {
@@ -38,6 +39,7 @@ export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: {
   return (
     <>
       <StepHeader step={1} title="Seus primeiros hábitos" text="Toque para adicionar. Comece com poucos." />
+      <NeedsInternet text="Para editar os hábitos, conecte-se à internet." />
       <div className="flex flex-col gap-2">
         {choices.map((choice) => (
           <ListRow

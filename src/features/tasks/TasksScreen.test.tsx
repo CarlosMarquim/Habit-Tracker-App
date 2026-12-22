@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteTask, listTasks, saveTask, TaskGoneError, updateTask } from '../../data/tasks'
 import type { Task } from '../../domain/tasks'
@@ -508,4 +509,12 @@ describe('botão Anotar tarefa', () => {
     await userEvent.click(botao('Anotar tarefa'))
     expect(folha('Nova tarefa')).toBeInTheDocument()
   })
+})
+
+it('folha de editar tarefa sem internet explica', async () => {
+  abrir(uma)
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  await userEvent.click(botao('Editar Lista 4'))
+  expect(within(folha('Editar tarefa')!).getByText('Para editar ou apagar a tarefa, conecte-se à internet.')).toBeInTheDocument()
 })

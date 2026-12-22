@@ -1,7 +1,7 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { EmptyState } from '../ui/EmptyState'
-import { failedQueries, waitingQueries } from './queryState'
+import { failedQueries, offlineQueries, waitingQueries } from './queryState'
 
 const SKELETON_DELAY_MS = 150
 
@@ -27,6 +27,13 @@ export function QueryBoundary({ queries, skeleton, children }: QueryBoundaryProp
           actionLabel="Tentar de novo"
           onAction={() => failed.forEach((q) => void q.refetch())}
         />
+      </div>
+    )
+  }
+  if (offlineQueries(queries).length > 0) {
+    return (
+      <div role="status">
+        <EmptyState icon="semrede" text="Sem conexão. Isto aparece quando a internet voltar." />
       </div>
     )
   }

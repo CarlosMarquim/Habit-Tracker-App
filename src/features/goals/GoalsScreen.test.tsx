@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { BlockTypeGoneError, ensureWeekCopy, updateWeekBlock } from '../../data/agenda'
 import { deleteGoal, listGoals, saveGoal, updateGoal } from '../../data/goals'
@@ -478,4 +479,11 @@ describe('Hoje e Agenda', () => {
     expect(screen.getByText('0 / 5 vezes')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Metas do mês' })).toBeNull()
   })
+})
+
+it('metas sem internet explicam', async () => {
+  abrir()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Para editar as metas, conecte-se à internet.')).toBeInTheDocument()
 })

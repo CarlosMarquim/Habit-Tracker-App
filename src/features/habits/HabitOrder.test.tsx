@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi, onTestFinished } from 'vitest'
 import { reorderHabits } from '../../data/habits'
 import type { HabitRecord } from '../../data/records'
 import { habito, seedHabitos } from '../../test/habitData'
@@ -83,4 +84,11 @@ it('cada linha tem a alça de arrastar com o nome do hábito', () => {
   abrir()
   expect(screen.getByRole('button', { name: 'Arrastar Ler' })).toBeInTheDocument()
   expect(screen.getByText('Arraste pela alça. A mesma ordem vale na Hoje e na grade do mês.')).toBeInTheDocument()
+})
+
+it('sem internet, a ordem explica que editar exige conexão', async () => {
+  abrir()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Para editar os hábitos, conecte-se à internet.')).toBeInTheDocument()
 })

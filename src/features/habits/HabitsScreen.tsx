@@ -18,6 +18,7 @@ import { HabitSheet } from './HabitSheet'
 import { MonthView } from './MonthView'
 import { HABIT_SUGGESTIONS, useHabitActions } from './useHabitActions'
 import { useHabits, useToggleHabit } from './useHabits'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 const ROUND_BUTTON =
   'grid size-11 flex-none cursor-pointer place-items-center rounded-full text-label-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring'
@@ -46,6 +47,7 @@ export function HabitsScreen() {
         title="Hábitos"
         action={ready ? { icon: 'mais', label: 'Criar hábito', onClick: () => setEditing('novo') } : undefined}
       />
+      <NeedsInternet text="Para editar os hábitos, conecte-se à internet." />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="habitos" />}>
         <HabitsContent view={view} onView={setView} onCreate={() => setEditing('novo')} onEdit={(habit) => setEditing(habit.id)} onOrder={() => setOrdering(true)} />
       </QueryBoundary>

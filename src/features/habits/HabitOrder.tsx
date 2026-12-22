@@ -16,6 +16,7 @@ import { Button } from '../../ui/Button'
 import { Icon, type IconName } from '../../ui/Icon'
 import { ListRow } from '../../ui/ListRow'
 import { useHabitActions } from './useHabitActions'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 export interface HabitOrderProps {
   /** Os hábitos ativos, na ordem de agora. */
@@ -94,6 +95,7 @@ export function HabitOrder({ habits, onDone }: HabitOrderProps) {
         </div>
         <Button size="sm" onClick={finish}>Concluir</Button>
       </header>
+      <NeedsInternet text="Para editar os hábitos, conecte-se à internet." />
       <p className="m-0 text-subhead text-label-2">Arraste pela alça. A mesma ordem vale na Hoje e na grade do mês.</p>
       <DndContext
         sensors={sensors}

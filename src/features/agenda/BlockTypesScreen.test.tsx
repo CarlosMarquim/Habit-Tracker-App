@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, it, vi } from 'vitest'
+import { expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteBlockType, saveBlockType, updateBlockType } from '../../data/agenda'
 import { bank, bloco, resetBank, tipo } from '../../test/agendaBank'
@@ -152,4 +153,11 @@ it('apagar sem conexão avisa e deixa tentar de novo', async () => {
   await userEvent.click(botao('Apagar tipo'))
   expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
   expect(botao('Apagar tipo')).toBeEnabled()
+})
+
+it('tipos de bloco sem internet explicam', async () => {
+  abrir({ types: [tipo('fac', 'Faculdade')] })
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Para editar a rotina, conecte-se à internet.')).toBeInTheDocument()
 })

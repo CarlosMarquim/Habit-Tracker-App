@@ -15,6 +15,7 @@ import { Skeleton } from '../../ui/Skeleton'
 import { BlockSheet, type BlockDraft } from './BlockSheet'
 import { RoutineChangedNotice } from './RoutineChangedNotice'
 import { useRoutine } from './useRoutine'
+import { NeedsInternet } from '../offline/NeedsInternet'
 
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5, 6, 7]
 
@@ -33,6 +34,7 @@ export function BaseRoutineScreen() {
   return (
     <>
       <ScreenHeader title="Rotina base" eyebrow="Agenda" onBack={() => void navigate('/agenda')} />
+      <NeedsInternet text="Para editar a rotina, conecte-se à internet." />
       <QueryBoundary queries={queries} skeleton={<Skeleton variant="agenda" />}>
         <RoutineChangedNotice weeks={redoWeeks} onRedo={redoWeek} onKeep={keepWeeks} />
         <p className="m-0 text-subhead text-label-2">O modelo da semana. Ele se repete sozinho.</p>

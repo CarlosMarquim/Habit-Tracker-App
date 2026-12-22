@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useNavigate } from 'react-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
 import { deleteHabit, listDone, listHabits, saveHabits } from '../../data/habits'
 import { getProfile } from '../../data/profile'
@@ -369,4 +370,17 @@ it('sem poder guardar a marca, o primeiro uso termina e não volta nesta sessão
   banco = [] // apagou o único hábito no mesmo dia
   await act(() => queryClient.refetchQueries({ queryKey: ['habits'] }))
   expect(await screen.findByText('Crie seu primeiro hábito para acender o fogo.')).toBeInTheDocument()
+})
+
+it('primeiro uso sem internet explica nos dois passos', async () => {
+  await passo1('u-offline-1')
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+  expect(await screen.findByText('Para editar os hábitos, conecte-se à internet.')).toBeInTheDocument()
+  onlineManager.setOnline(true)
+  await tocar('Adicionar Ler')
+  await tocar('Continuar')
+  await titulo('Sua rotina base')
+  onlineManager.setOnline(false)
+  expect(await screen.findByText('Para editar a rotina, conecte-se à internet.')).toBeInTheDocument()
 })

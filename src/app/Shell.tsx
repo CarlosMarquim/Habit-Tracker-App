@@ -1,5 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router'
+import { OfflineBanner } from '../features/offline/OfflineBanner'
 import { useAddTask } from '../features/tasks/useAddTask'
 import { OfflineSync } from '../offline/OfflineSync'
 import { Fab } from '../ui/Fab'
@@ -33,6 +34,7 @@ export function Shell({ tabBar = true }: ShellProps) {
         </div>
       ) : null}
       <main className="app-main">
+        <OfflineBanner />
         <Outlet />
       </main>
       {!wide && tabBar ? (
