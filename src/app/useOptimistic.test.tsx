@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { useQuery } from '@tanstack/react-query'
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { onlineManager, useQuery } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
-import { expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OfflineError } from '../offline/network'
 import { renderApp } from '../test/render'
 import { useOptimistic } from './useOptimistic'
+
+vi.mock('../data/supabase', () => ({ supabase: {} }))
 
 const FALHA = 'Não deu para salvar. Tente de novo.'
 
@@ -310,4 +313,62 @@ it('trocar de conta no meio: a falha antiga não traz de volta dados da conta an
   expect(lista()).toEqual([7, 2])
   await responder('falha')
   expect(lista()).toEqual([7])
+})
+
+describe('sem internet', () => {
+  afterEach(() => {
+    cleanup()
+    act(() => onlineManager.setOnline(true))
+  })
+
+  function Gravar({ mutate, background = false, onRejeitado }: { mutate: () => Promise<void>; background?: boolean; onRejeitado: (e: unknown) => void }) {
+    const { run, runAsync } = useOptimistic<number>({
+      scope: 'luz',
+      mutate,
+      apply: (qc, n) => qc.setQueryData(['luz', 1], n),
+      keys: [['luz']],
+      background,
+    })
+    return (
+      <>
+        <button onClick={() => run(1)}>Gravar</button>
+        <button onClick={() => runAsync(2).catch(onRejeitado)}>Gravar e esperar</button>
+      </>
+    )
+  }
+
+  it('gravação que exige internet, sem rede, não começa e avisa', async () => {
+    act(() => onlineManager.setOnline(false))
+    const mutate = vi.fn().mockResolvedValue(undefined)
+    const onRejeitado = vi.fn()
+    const { queryClient } = renderApp(<Gravar mutate={mutate} onRejeitado={onRejeitado} />, { seed: [[['luz', 1], 0]] })
+    await tocar('Gravar e esperar')
+    await waitFor(() => expect(onRejeitado).toHaveBeenCalledWith(expect.any(OfflineError)))
+    await tocar('Gravar')
+    expect(mutate).not.toHaveBeenCalled()
+    expect(queryClient.getQueryData(['luz', 1])).toBe(0) // nada muda na tela
+    expect(screen.getByText('Sem conexão. Para salvar isto, conecte-se à internet.')).toBeVisible()
+    expect(queryClient.isMutating()).toBe(0)
+  })
+
+  it('gravação de fundo sem rede não avisa', async () => {
+    act(() => onlineManager.setOnline(false))
+    const mutate = vi.fn().mockResolvedValue(undefined)
+    const onRejeitado = vi.fn()
+    renderApp(<Gravar mutate={mutate} background onRejeitado={onRejeitado} />, { seed: [[['luz', 1], 0]] })
+    await tocar('Gravar e esperar')
+    await tocar('Gravar')
+    expect(onRejeitado).toHaveBeenCalledWith(expect.any(OfflineError))
+    expect(mutate).not.toHaveBeenCalled()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('erro de rede numa gravação que exige internet desfaz e explica que faltou conexão', async () => {
+    const mutate = vi.fn().mockRejectedValue(new TypeError('Failed to fetch'))
+    const { queryClient } = renderApp(<Gravar mutate={mutate} onRejeitado={() => {}} />, { seed: [[['luz', 1], 0]] })
+    await tocar('Gravar')
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Sem conexão. Tente de novo quando a internet voltar.'))
+    expect(mutate).toHaveBeenCalledTimes(1) // sem nova tentativa
+    expect(queryClient.getQueryData(['luz', 1])).toBe(0)
+  })
 })

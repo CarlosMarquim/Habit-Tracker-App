@@ -33,6 +33,7 @@ import {
 } from '../../domain/agenda'
 import { addDays, type CalendarDate } from '../../domain/dates'
 import { newId } from '../../lib/id'
+import type { OfflineVars } from '../../offline/actions'
 import { clearOutdated } from './outdatedWeeks'
 import { AGENDA_SCOPE, applyWrite, useBlockTypes, type Write } from './useRoutine'
 
@@ -61,6 +62,9 @@ function changeWeek(queryClient: QueryClient, { start, base }: OfWeek, change: (
     stored === undefined ? undefined : { weekStart: start, blocks: [...change(blocksForWeek(start, base, stored))].sort(byDateAndTime) },
   )
 }
+
+/** Erros que a tela explica sozinha. */
+const isGone = (error: unknown) => error instanceof WeekBlockGoneError || error instanceof BlockTypeGoneError
 
 /** Cria a cópia se faltar, com a rotina do banco: a deste aparelho pode estar velha. */
 async function ensureCopy(start: CalendarDate) {
@@ -144,7 +148,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
       )
     },
     keys: KEYS,
-    explained: (error) => error instanceof WeekBlockGoneError || error instanceof BlockTypeGoneError,
+    explained: isGone,
   })
 
   const replace = useOptimistic<OfWeek & { blocks: WeekBlock[] }>({
@@ -181,9 +185,17 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     copy({ start, base }).catch(() => {})
   })
 
-  async function save(write: Write<WeekBlock, WeekBlockPatch>) {
+  // Marcar e ajustar a duração são uma ação offline: sem internet, esperam na fila.
+  const mark = useOptimistic({
+    action: 'week.mark',
+    apply: (queryClient, vars) => changeWeek(queryClient, vars, (list) => applyWrite(list, { id: vars.id, patch: vars.patch })),
+    explained: isGone,
+  })
+
+  /** O bloco ou o tipo dele não existem mais: avisa e relê. */
+  async function explainGone(saving: Promise<void>) {
     try {
-      await change.runAsync({ ...ofWeek, change: { write } })
+      await saving
     } catch (error) {
       if (error instanceof WeekBlockGoneError) {
         toast.show({ message: error.message, icon: 'fechar' })
@@ -198,7 +210,9 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
       throw error
     }
   }
-  const patch = (id: string, fields: WeekBlockPatch) => void save({ id, patch: fields }).catch(() => {}) // já avisado
+  const save = (write: Write<WeekBlock, WeekBlockPatch>) => explainGone(change.runAsync({ ...ofWeek, change: { write } }))
+  const setDone = (id: string, patch: OfflineVars['week.mark']['patch']) =>
+    void explainGone(mark.runAsync({ ...ofWeek, id, patch })).catch(() => {}) // já avisado
 
   return {
     queries: [weekQuery, baseQuery, typesQuery],
@@ -210,10 +224,10 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     canRepeat: editable && canRepeatWeek(previous, blocks),
     toggle(block) {
       const { done, actualMinutes } = setBlockDone(block, !block.done)
-      patch(block.id, { done, actualMinutes })
+      setDone(block.id, { done, actualMinutes })
     },
     // `done` vai junto: se outro aparelho desmarcou, não sobra duração num bloco por fazer.
-    setMinutes: (block, minutes) => patch(block.id, { done: true, actualMinutes: minutes }),
+    setMinutes: (block, minutes) => setDone(block.id, { done: true, actualMinutes: minutes }),
     save,
     remove: (id) => change.runAsync({ ...ofWeek, change: { remove: id } }),
     repeatPrevious() {

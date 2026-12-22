@@ -2,13 +2,13 @@ import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react
 import { useMemo } from 'react'
 import { useOptimistic } from '../../app/useOptimistic'
 import { useToday } from '../../app/useToday'
-import { setHabitDone } from '../../data/habits'
 import { doneQuery, habitsQuery } from '../../data/queries'
 import type { HabitRecord } from '../../data/records'
 import { supabase } from '../../data/supabase'
 import type { CalendarDate } from '../../domain/dates'
 import { canToggleHabit, firstDay, isActiveOn, type DoneIndex } from '../../domain/habits'
 import { computeStreak, type StreakResult } from '../../domain/streak'
+import type { OfflineVars } from '../../offline/actions'
 
 const NO_HABITS: HabitRecord[] = []
 const NOTHING_DONE: DoneIndex = new Map()
@@ -48,11 +48,7 @@ export function useHabits(): {
   }
 }
 
-interface Mark {
-  habitId: string
-  date: CalendarDate
-  done: boolean
-}
+type Mark = OfflineVars['habit.mark']
 
 function withMark(index: DoneIndex, { habitId, date, done }: Mark): DoneIndex {
   const ids = new Set(index.get(date))
@@ -64,12 +60,11 @@ function withMark(index: DoneIndex, { habitId, date, done }: Mark): DoneIndex {
 /** Marca ou desmarca na hora. Fora de hoje e ontem, ou com o hábito inativo no dia, não faz nada. */
 export function useToggleHabit(): (habit: HabitRecord, date: CalendarDate, done: boolean) => void {
   const today = useToday()
-  const { run } = useOptimistic<Mark>({
-    scope: 'done',
-    mutate: ({ habitId, date, done }) => setHabitDone(supabase, habitId, date, done),
+  // Ação offline: sem internet, espera na fila.
+  const { run } = useOptimistic({
+    action: 'habit.mark',
     apply: (queryClient, mark) =>
       queryClient.setQueriesData<DoneIndex>({ queryKey: ['done'] }, (index) => index && withMark(index, mark)),
-    keys: [['done']],
   })
   return (habit, date, done) => {
     if (canToggleHabit(habit, date, today)) run({ habitId: habit.id, date, done })

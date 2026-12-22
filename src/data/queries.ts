@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { QueryClient, queryOptions } from '@tanstack/react-query'
 import type { CalendarDate } from '../domain/dates'
 import type { GoalLayer } from '../domain/goals'
+import { registerOfflineActions } from '../offline/actions'
 import {
   getStoredWeek,
   listBaseBlocks,
@@ -66,8 +67,9 @@ export function tasksQuery(db: SupabaseClient) {
   return queryOptions({ queryKey: ['tasks'], queryFn: () => listTasks(db) })
 }
 
+/** O client do app, já com as ações offline registradas (as restauradas do aparelho precisam delas). */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30_000,
@@ -78,4 +80,6 @@ export function createQueryClient(): QueryClient {
       },
     },
   })
+  registerOfflineActions(queryClient)
+  return queryClient
 }

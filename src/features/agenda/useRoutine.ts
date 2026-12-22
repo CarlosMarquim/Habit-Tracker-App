@@ -25,13 +25,14 @@ import { weeksToOfferRedo, type BaseBlock, type StoredWeek } from '../../domain/
 import { weekStart, type CalendarDate } from '../../domain/dates'
 import { CATEGORY_COLORS, categoryOf } from '../../ui/categoryColors'
 import type { CategoryColor } from '../../ui/ColorSwatches'
+import { AGENDA_SCOPE } from '../../offline/actions'
 import { clearOutdated, markOutdated, useIsOutdated } from './outdatedWeeks'
 
 /**
  * Todas as gravações da agenda (tipos, rotina base e semanas) usam o mesmo escopo: saem em ordem, então
  * o tipo novo chega ao banco antes do bloco que o usa.
  */
-export const AGENDA_SCOPE = 'agenda'
+export { AGENDA_SCOPE } // definido em `offline/actions`, porque a marca de bloco é uma ação offline
 
 /** Criar leva o item inteiro, com o id já pronto; editar leva só o que mudou. */
 export type Write<T, Patch> = { create: T } | { id: string; patch: Patch }

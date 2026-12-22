@@ -237,6 +237,8 @@ Cada tela vazia explica, em uma frase, o que fazer ali.
   - anotar e concluir tarefas (a tarefa costuma aparecer na sala de aula, às vezes sem sinal).
 
   As ações vão para uma fila e são enviadas quando a conexão volta.
+- **Wi-Fi sem internet** (comum em sala de aula): o aparelho diz que está conectado, então a faixa de "sem conexão" não aparece. Mesmo assim, essas ações ficam guardadas na fila e são tentadas de novo, sem limite, até a internet voltar.
+- **Abrir sem internet com o login vencido:** o app usa o login guardado no aparelho e abre normalmente. O login é renovado quando a conexão voltar.
 - **No iPhone não há sincronização em segundo plano:** a fila é enviada na próxima vez que o app estiver aberto com conexão. Até lá, essas ações não aparecem em outros aparelhos.
 - **Exige internet, com aviso claro:** criar, editar e reordenar hábitos, a rotina base, as semanas e as metas, e editar ou apagar tarefas.
 - **Sair da conta com ações na fila:** o app avisa quantas ainda não foram enviadas e recomenda esperar a conexão. Sair mesmo assim é possível, com confirmação, e descarta essas ações.
