@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { createTestUser, deleteTestUsers, type TestUser } from '../src/data/integration-helpers.ts'
 import { authStorageKey } from '../src/auth/storedSession.ts'
 import { openAs, skipFirstUse } from './session.ts'
@@ -71,22 +71,75 @@ test('sem internet, marca e anota; com a rede de volta, tudo chega ao banco', as
   await expect(page.getByRole('checkbox', { name: 'Ler capítulo 3: concluir' })).toBeVisible()
 })
 
-// Precisa do service worker para abrir a página sem rede; no servidor de desenvolvimento não há.
-// A Tarefa 11 liga o projeto `pwa` e remove o skip.
-test.skip('com a sessão vencida e sem rede, continua na conta', async ({ page, context }) => {
+// Os testes @pwa rodam só no projeto `pwa` (build + preview), onde há service worker para abrir a página sem rede.
+
+/** Espera o service worker assumir a página: só então ela recarrega sem rede. */
+async function waitForServiceWorker(page: Page): Promise<void> {
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null, undefined, { timeout: 30_000 })
+}
+
+test('reabre sem internet com os dados e a fila @pwa', async ({ page, context }) => {
+  const { error } = await me().db.from('habits').insert({
+    id: crypto.randomUUID(),
+    name: 'Ler',
+    icon: 'livro',
+    color: 'accent',
+    target_text: null,
+    position: 1,
+    periods: [{ start: todayDate(), end: null }],
+  })
+  expect(error).toBeNull()
+
+  await openAs(page, me())
+  await skipFirstUse(page, me())
+  await page.goto('/')
+  await expect(page.getByRole('checkbox', { name: /^Ler:/ })).not.toBeChecked()
+  await waitForServiceWorker(page)
+
+  // Sem rede e recarregando: a página vem do service worker e os hábitos, do cache guardado.
+  await context.setOffline(true)
+  await page.reload()
+  const ler = page.getByRole('checkbox', { name: /^Ler:/ })
+  await expect(ler).not.toBeChecked()
+
+  await ler.click()
+  await expect(ler).toBeChecked()
+  await expect(page.getByRole('status').filter({ hasText: 'Sem conexão · 1 ação esperando para enviar' })).toBeVisible()
+
+  // Recarregar ainda sem rede: a marca e a fila continuam.
+  await page.reload()
+  await expect(page.getByRole('checkbox', { name: /^Ler:/ })).toBeChecked()
+  await expect(page.getByRole('status').filter({ hasText: 'Sem conexão · 1 ação esperando para enviar' })).toBeVisible()
+
+  const saved = writeTo(page, 'habit_logs', ['POST'], (row) => row.done === true && row.date === todayDate())
+  await context.setOffline(false)
+  await saved
+  await expect(page.getByText('Sem conexão')).toBeHidden()
+  await expect
+    .poll(async () => (await me().db.from('habit_logs').select('date, done').eq('done', true)).data)
+    .toEqual([{ date: todayDate(), done: true }])
+})
+
+test('com a sessão vencida e sem rede, continua na conta @pwa', async ({ page, context }) => {
   const url = process.env.VITE_SUPABASE_URL
   if (!url) throw new Error('Faltou VITE_SUPABASE_URL no .env.local')
   const { data } = await me().db.auth.getSession()
   if (!data.session) throw new Error('O usuário de teste está sem sessão')
   const expired = { ...data.session, expires_at: Math.floor(Date.now() / 1000) - 3600 }
-  await page.addInitScript(
+
+  await openAs(page, me())
+  await skipFirstUse(page, me())
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible()
+  await waitForServiceWorker(page)
+
+  // Troca a sessão guardada por uma vencida e fica sem rede.
+  await page.evaluate(
     ({ key, session }) => window.localStorage.setItem(key, session),
     { key: authStorageKey(url), session: JSON.stringify(expired) },
   )
-  await skipFirstUse(page, me())
-
   await context.setOffline(true)
-  await page.goto('/')
+  await page.reload()
   await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Sem conexão' })).toBeVisible()
 })

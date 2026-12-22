@@ -15,9 +15,12 @@ export interface SessionState {
 }
 
 export function useSession(): SessionState {
-  const [session, setSession] = useState<Session | null>(null)
-  const [loading, setLoading] = useState(true)
-  const [offline, setOffline] = useState(false)
+  // Sem internet, o supabase-js tenta renovar um token vencido por uns 25 s antes de desistir (tela vazia):
+  // com uma sessão guardada, entra já e deixa a leitura seguir por trás.
+  const [stored] = useState(() => (navigator.onLine ? null : storedSession()))
+  const [session, setSession] = useState<Session | null>(stored)
+  const [loading, setLoading] = useState(stored === null)
+  const [offline, setOffline] = useState(stored !== null)
   const [failed, setFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
 

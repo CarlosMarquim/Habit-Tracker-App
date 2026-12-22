@@ -114,3 +114,15 @@ it('o aviso inicial vazio do supabase-js não apaga a sessão guardada de quem e
   expect(result.current.session?.user.id).toBe('u1')
   expect(result.current.offline).toBe(true)
 })
+
+it('abrindo sem internet com sessão guardada, entra na hora, sem esperar o supabase-js desistir de renovar', async () => {
+  localStorage.setItem(authStorageKey(URL), JSON.stringify(expiredSession('u1')))
+  // O supabase-js tenta renovar o token vencido por uns 25 s antes de desistir: aqui ele nunca responde.
+  getSession.mockReturnValue(new Promise(() => {}))
+  vi.stubGlobal('navigator', { onLine: false })
+  const { result } = renderHook(useSession)
+  await waitFor(() => expect(result.current.loading).toBe(false))
+  expect(result.current.session?.user.id).toBe('u1')
+  expect(result.current.offline).toBe(true)
+  vi.unstubAllGlobals()
+})

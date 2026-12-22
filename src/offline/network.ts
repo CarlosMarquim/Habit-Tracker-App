@@ -1,3 +1,5 @@
+import { onlineManager } from '@tanstack/react-query'
+
 /** Gravação que exige internet, tentada sem ela: não começa. */
 export class OfflineError extends Error {
   constructor() {
@@ -27,4 +29,12 @@ export function retryOffline(_failureCount: number, error: unknown): boolean {
 /** 1 s, 2 s, 4 s… até 30 s entre as tentativas. */
 export function retryDelay(failureCount: number): number {
   return Math.min(1000 * 2 ** failureCount, 30_000)
+}
+
+/**
+ * O TanStack começa sempre "com internet" e só muda ao ouvir os eventos online/offline. Abrir o app já sem
+ * internet (modo avião) não dispara evento nenhum: aqui ele passa a valer o que o navegador diz.
+ */
+export function syncOnlineState(): void {
+  onlineManager.setOnline(navigator.onLine)
 }
