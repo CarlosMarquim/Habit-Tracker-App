@@ -152,6 +152,10 @@ O app já tem todas as telas: Hoje, Tarefas, Hábitos (com a grade do mês), Age
 
 **Backup:** toda semana o GitHub salva uma cópia criptografada dos dados. Como baixar, abrir e restaurar está em [docs/backup.md](docs/backup.md).
 
+## Publicar
+
+O app é publicado na Vercel, que gera uma nova versão a cada push. O passo a passo (conta, chaves, endereço e login) está em [docs/publicar-na-vercel.md](docs/publicar-na-vercel.md). As chaves `VITE_…` vão para a Vercel; `SUPABASE_SECRET_KEY` e `SUPABASE_DB_URL` nunca.
+
 ## Como saberemos que está funcionando
 
 - O criador usa o app todos os dias por 30 dias seguidos, no lugar do caderno.
