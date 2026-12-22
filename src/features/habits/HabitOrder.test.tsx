@@ -90,5 +90,5 @@ it('sem internet, a ordem explica que editar exige conexão', async () => {
   abrir()
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
-  expect(await screen.findByText('Para editar os hábitos, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Para editar os hábitos, conecte-se à internet.')
 })

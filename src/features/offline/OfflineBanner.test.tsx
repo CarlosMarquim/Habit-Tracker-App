@@ -46,11 +46,11 @@ it('com internet, não mostra nada', () => {
   expect(screen.queryByRole('status')).toBeNull()
 })
 
-it('NeedsInternet só aparece sem internet', () => {
+it('NeedsInternet só aparece sem internet', async () => {
   const { unmount } = renderApp(<NeedsInternet text="Para editar as metas, conecte-se à internet." />)
-  expect(screen.queryByText(/conecte-se/)).toBeNull()
+  expect(screen.queryByRole('alert')).toBeNull()
   unmount()
   onlineManager.setOnline(false)
   renderApp(<NeedsInternet text="Para editar as metas, conecte-se à internet." />)
-  expect(screen.getByText('Para editar as metas, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Para editar as metas, conecte-se à internet.')
 })

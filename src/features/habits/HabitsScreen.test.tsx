@@ -416,7 +416,7 @@ it('sem internet, a lista e a folha explicam que editar exige conexão', async (
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
   const aviso = 'Para editar os hábitos, conecte-se à internet.'
-  expect(await screen.findByText(aviso)).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent(aviso)
   await userEvent.click(screen.getByRole('button', { name: 'Editar Ler' }))
-  expect(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByText(aviso)).toBeInTheDocument()
+  expect(within(screen.getByRole('dialog', { name: 'Editar hábito' })).getByRole('alert')).toHaveTextContent(aviso)
 })

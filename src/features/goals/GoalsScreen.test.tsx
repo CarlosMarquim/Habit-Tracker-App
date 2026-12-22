@@ -485,5 +485,5 @@ it('metas sem internet explicam', async () => {
   abrir()
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
-  expect(await screen.findByText('Para editar as metas, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Para editar as metas, conecte-se à internet.')
 })

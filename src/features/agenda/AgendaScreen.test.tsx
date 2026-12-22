@@ -586,5 +586,5 @@ it('semana sem internet: dá para marcar, editar exige conexão', async () => {
   abrir()
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
-  expect(await screen.findByText('Sem internet, dá para marcar os blocos. Para editar a semana, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Sem internet, dá para marcar os blocos. Para editar a semana, conecte-se à internet.')
 })

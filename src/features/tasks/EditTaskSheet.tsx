@@ -77,10 +77,10 @@ export function EditTaskSheet({ task, current, unsaved, onUnsaved, onSaved, onCl
       onSubmit={(fields) => void save(fields)}
       onClose={close}
     >
-      <NeedsInternet text="Para editar ou apagar a tarefa, conecte-se à internet." />
       <Button variant="destructive" fullWidth loading={busy === 'deleting'} loadingLabel="Apagando..." disabled={busy !== null} onClick={() => setConfirming(true)}>
         Apagar tarefa
       </Button>
+      <NeedsInternet inSheet text="Para editar ou apagar a tarefa, conecte-se à internet." />
       <ConfirmDialog
         open={confirming}
         title="Apagar esta tarefa?"

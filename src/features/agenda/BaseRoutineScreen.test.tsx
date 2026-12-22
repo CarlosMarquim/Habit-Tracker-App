@@ -493,5 +493,5 @@ it('rotina base sem internet explica', async () => {
   abrir()
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
-  expect(await screen.findByText('Para editar a rotina, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Para editar a rotina, conecte-se à internet.')
 })

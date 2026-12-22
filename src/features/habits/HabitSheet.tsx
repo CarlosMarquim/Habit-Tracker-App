@@ -103,7 +103,6 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
       saveLabel={saving ? 'Salvando...' : 'Salvar'}
       saveDisabled={saving}
     >
-      <NeedsInternet text="Para editar os hábitos, conecte-se à internet." />
       <form
         id={formId}
         className="grid gap-4"
@@ -175,6 +174,7 @@ function HabitForm({ habit, onCreate, onClose }: Omit<HabitSheetProps, 'open'>) 
           ) : null}
         </>
       ) : null}
+      <NeedsInternet inSheet text="Para editar os hábitos, conecte-se à internet." />
     </Sheet>
   )
 }

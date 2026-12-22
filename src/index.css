@@ -80,7 +80,32 @@ body {
   max-width: 400px;
   margin: 0 auto;
 }
+/* Aviso "precisa de internet": uma pílula de vidro logo acima da barra de abas, como a do Toast. */
+.app-needs {
+  position: fixed;
+  z-index: 9;
+  left: var(--space-3);
+  right: var(--space-3);
+  bottom: calc(var(--tabbar-bottom) + var(--tabbar-height) + var(--space-3));
+  max-width: 400px;
+  margin: 0 auto;
+}
+.lm-needs { display: flex; align-items: center; gap: var(--space-3); padding: 14px 18px; border-radius: var(--radius-pill); font-size: var(--text-subhead); line-height: var(--leading-subhead); color: var(--label); }
+.lm-needs__icon { display: flex; flex: none; color: var(--label-2); }
+/* a pílula flutua sobre o fim da tela: a folga impede que ela cubra o último item */
+.app-main:has(.app-needs) {
+  padding-bottom: calc(190px + var(--safe-bottom));
+}
 @media (min-width: 1024px) {
+  .app-needs {
+    left: 260px;
+    right: var(--space-6);
+    bottom: var(--space-5);
+    margin: 0;
+  }
+  .app-main:has(.app-needs) {
+    padding-bottom: calc(var(--space-6) + 80px);
+  }
   .app-main {
     max-width: none;
     padding: var(--space-6) var(--space-6) var(--space-6) 260px;

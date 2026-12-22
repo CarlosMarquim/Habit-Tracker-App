@@ -159,5 +159,5 @@ it('tipos de bloco sem internet explicam', async () => {
   abrir({ types: [tipo('fac', 'Faculdade')] })
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
-  expect(await screen.findByText('Para editar a rotina, conecte-se à internet.')).toBeInTheDocument()
+  expect(await screen.findByRole('alert')).toHaveTextContent('Para editar a rotina, conecte-se à internet.')
 })

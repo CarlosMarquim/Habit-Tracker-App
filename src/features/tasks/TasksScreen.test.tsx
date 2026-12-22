@@ -516,5 +516,5 @@ it('folha de editar tarefa sem internet explica', async () => {
   onlineManager.setOnline(false)
   onTestFinished(() => onlineManager.setOnline(true))
   await userEvent.click(botao('Editar Lista 4'))
-  expect(within(folha('Editar tarefa')!).getByText('Para editar ou apagar a tarefa, conecte-se à internet.')).toBeInTheDocument()
+  expect(within(folha('Editar tarefa')!).getByRole('alert')).toHaveTextContent('Para editar ou apagar a tarefa, conecte-se à internet.')
 })
