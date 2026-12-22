@@ -220,7 +220,7 @@ Cada tela vazia explica, em uma frase, o que fazer ali.
 
 ### 6.10 Conta, dados e infraestrutura
 
-- **Login:** e-mail com código de 6 dígitos, mais Google. O código substitui o link mágico porque, no iPhone, o link abre no Safari e não no app instalado. Durante a implementação, é preciso testar o login do Google dentro do app instalado no iPhone.
+- **Login:** e-mail com código de 6 dígitos, mais Google. O código substitui o link mágico porque, no iPhone, o link abre no Safari e não no app instalado. O login do Google foi testado dentro do app instalado, uma vez, em um iPhone: a volta do Google abriu o app já logado, então o botão continua na tela de entrada. Se algum aparelho falhar, o plano é esconder o botão no app instalado do iPhone e mostrar "No app instalado no iPhone, entre com o código do e-mail."
 - **E-mail de login:** o serviço de e-mail padrão do Supabase serve só para testes. Ele envia 2 e-mails por hora e só entrega para membros da organização do projeto. Antes de convidar amigos, é preciso configurar um SMTP próprio (por exemplo, Resend ou Brevo, que têm plano gratuito).
 - **Sair da conta:** vale só para o aparelho em uso; os outros continuam na conta. Funciona sem internet. Quem entrar depois não vê nada da pessoa anterior, nem o tema.
 - **Cadastro:** aberto, mas sem divulgação; revisar antes de publicar.
