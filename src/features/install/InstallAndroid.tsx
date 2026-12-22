@@ -1,18 +1,17 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { APP_NAME } from '../../config/app'
 import { AmbientLight } from '../../ui/AmbientLight'
 import { Button } from '../../ui/Button'
 import { Flame } from '../../ui/Flame'
-import { clearInstallPrompt, installPrompt } from './installPrompt'
+import { clearInstallPrompt, installPrompt, subscribeInstallPrompt } from './installPrompt'
 
 export function InstallAndroid({ onInstalled, onContinue }: { onInstalled: () => void; onContinue: () => void }) {
-  // Depois de usar, o convite some; a tela passa a explicar o caminho pelo menu.
-  const [event, setEvent] = useState(installPrompt)
+  // O convite pode chegar depois de a tela abrir; depois de usado ele some e a tela explica o caminho pelo menu.
+  const event = useSyncExternalStore(subscribeInstallPrompt, installPrompt)
 
   async function install() {
     if (!event) return
     clearInstallPrompt()
-    setEvent(null)
     try {
       await event.prompt()
       if ((await event.userChoice).outcome === 'accepted') onInstalled()

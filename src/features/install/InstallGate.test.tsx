@@ -8,7 +8,7 @@ import { installPrompt, type BeforeInstallPromptEvent } from './installPrompt'
 import { isInstalled, platform } from './platform'
 
 vi.mock('./platform', () => ({ platform: vi.fn(), isInstalled: vi.fn() }))
-vi.mock('./installPrompt', () => ({ installPrompt: vi.fn(), clearInstallPrompt: vi.fn() }))
+vi.mock('./installPrompt', () => ({ installPrompt: vi.fn(), clearInstallPrompt: vi.fn(), subscribeInstallPrompt: () => () => {} }))
 
 beforeEach(() => {
   clearFlag(INSTALL_SKIPPED)
