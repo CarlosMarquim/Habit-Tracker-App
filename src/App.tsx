@@ -3,6 +3,7 @@ import { AppRoutes } from './app/router'
 import { ToastProvider } from './app/ToastProvider'
 import { useSession } from './auth/useSession'
 import { LoginScreen } from './features/auth/LoginScreen'
+import { InstallGate } from './features/install/InstallGate'
 import { EmptyState } from './ui/EmptyState'
 
 function App() {
@@ -25,7 +26,9 @@ function App() {
       <>
         {/* Quem entrar agora começa por Hoje, não na tela em que a pessoa anterior estava. */}
         {pathname === '/' ? null : <Navigate to="/" replace />}
-        <LoginScreen />
+        <InstallGate>
+          <LoginScreen />
+        </InstallGate>
       </>
     )
   }

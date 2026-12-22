@@ -22,3 +22,6 @@ export function clearFlag(key: string): void {
     // sem armazenamento: não havia marca para apagar
   }
 }
+
+/** A pessoa escolheu seguir no navegador do celular, sem instalar o app. */
+export const INSTALL_SKIPPED = 'app-install-skipped'

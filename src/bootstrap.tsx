@@ -7,12 +7,14 @@ import { storedSession } from './auth/storedSession'
 import { watchAccount } from './auth/watchAccount'
 import { createQueryClient } from './data/queries'
 import { supabase } from './data/supabase'
+import { listenInstallPrompt } from './features/install/installPrompt'
 import { flushOnHide, persistOptions } from './offline/persist'
 import { restoreAndSend } from './offline/sync'
 
 const queryClient = createQueryClient()
 watchAccount(supabase, queryClient)
 flushOnHide(queryClient)
+listenInstallPrompt()
 
 /** Quem está na conta. Sem internet e com o login vencido, o supabase-js não diz: vale a sessão guardada. */
 async function currentUserId(): Promise<string | null> {

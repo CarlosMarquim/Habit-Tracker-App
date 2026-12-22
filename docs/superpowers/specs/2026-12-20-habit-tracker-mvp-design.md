@@ -211,7 +211,7 @@ Um dos critérios de sucesso é ter 3 pessoas usando o app sem ajuda, então o p
 
 1. **Instalar.** Aberto no navegador do celular, o app mostra como instalá-lo, com a opção de continuar no navegador. No computador, instalar é opcional.
    - **iPhone:** no Safari, Compartilhar → Adicionar à Tela de Início, porque o iPhone não tem botão de instalar. A instalação vem antes do login, porque o app instalado não compartilha o login com o Safari.
-   - **Android:** botão de instalar.
+   - **Android:** botão de instalar. Quando o navegador não oferece o botão, a tela explica como instalar pelo menu do navegador (⋮ → Instalar app).
 2. **Entrar:** e-mail com código ou Google.
 3. **Criar os primeiros hábitos,** com sugestões que é só tocar para adicionar (ler, rezar, treinar, dieta limpa, estudar um pouco).
 4. **Montar a rotina base:** opcional; dá para pular e fazer depois.
