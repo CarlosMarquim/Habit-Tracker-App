@@ -8,9 +8,11 @@ Para saber o que o backup contém e como ele é feito, veja `docs/backup.md`. Re
 
 Tempo: uns 30 minutos.
 
+**Use o Git Bash em todo o guia** (não o PowerShell): os comandos abaixo só funcionam nele. No VS Code: abra o terminal (**Ctrl+'**), clique na setinha ao lado do **+** e escolha **Git Bash**. Deve aparecer um prompt terminando em `$` (e não em `PS C:\...>`). Abra o Git Bash **na pasta do projeto**.
+
 ## 0. O que você precisa ter instalado
 
-Abra um terminal na pasta do projeto e confira:
+No Git Bash, na pasta do projeto, confira:
 
 ```
 psql --version
@@ -21,40 +23,30 @@ npx supabase --version
 - **`gpg`**: já vem junto com o Git para Windows. Deve mostrar uma versão.
 - **`npx supabase`**: é o Supabase CLI que já está nas dependências do projeto (depois do `npm install`). Deve mostrar `3.x`. Não precisa instalar nada.
 - **`psql`**: se aparecer "não é reconhecido" / "command not found", instale:
-  1. Abra o PowerShell e rode: `winget install PostgreSQL.PostgreSQL.17`
+  1. Rode (pode pedir permissão de administrador): `winget install PostgreSQL.PostgreSQL.17`
      (ou baixe o instalador em postgresql.org/download/windows).
   2. No instalador, marque **só** "Command Line Tools". Pode desmarcar o servidor, o pgAdmin e o resto.
   3. **Feche o terminal e abra outro.** Rode `psql --version`: deve mostrar `psql (PostgreSQL) 17.x`.
-  4. Se ainda não achar, o programa está em `C:\Program Files\PostgreSQL\17\bin`. Adicione essa pasta ao PATH do Windows, ou use o caminho completo.
+  4. Se ainda não achar, o programa está em `C:\Program Files\PostgreSQL\17\bin`. Adicione essa pasta ao PATH do Windows e abra outro Git Bash.
 
-**A versão importa:** o Supabase do projeto usa PostgreSQL **17** e o backup é feito com `pg_dump` 17. Use `psql` **17**. Com versão menor, o arquivo pode dar erro de comando desconhecido.
+**A versão importa:** o Supabase do projeto usa PostgreSQL **17** e o backup é feito com `pg_dump` 17. Use o `psql` **17** mais novo (17.x). Com versão menor, o arquivo pode dar erro de comando desconhecido.
 
 ## 1. Criar o projeto de ensaio
 
 1. Entre em supabase.com/dashboard → **New project**.
-2. Nome: `habit-tracker-ensaio`. Escolha uma senha do banco (anote num gerenciador de senhas) e a **mesma região** do projeto de verdade. Plano gratuito.
+2. Nome: `habit-tracker-ensaio`. Escolha uma senha do banco **só com letras e números** (caracteres como `@`, `#`, `/` e `:` quebram a URL; se o Supabase sugerir uma senha com eles, troque por outra). Anote num gerenciador de senhas e a **mesma região** do projeto de verdade. Plano gratuito.
 3. Espere o projeto ficar pronto (uns 2 minutos).
-4. Pegue a URL: clique em **Connect** (no topo) → aba **Session pooler** (porta 5432) → copie a URL e troque `[YOUR-PASSWORD]` pela senha do banco.
+4. Pegue a URL: clique em **Connect** (no topo) → aba **Session pooler** (porta 5432) → copie a URL e troque `[YOUR-PASSWORD]` pela senha do banco, **apagando também os colchetes** `[ ]`. (Se criou a senha com símbolos, vá em **Project Settings → Database → Reset database password** e crie outra só com letras e números.)
 
 ## 2. Guardar a URL só no terminal
 
-Use a forma do seu terminal. Troque o texto entre aspas pela URL de verdade.
-
-**PowerShell:**
-
-```
-$env:URL_DO_ENSAIO = 'postgresql://postgres.xxxx:SUASENHA@aws-0-regiao.pooler.supabase.com:5432/postgres'
-```
-
-**Git Bash:**
+Troque o texto entre aspas simples pela URL de verdade:
 
 ```
 export URL_DO_ENSAIO='postgresql://postgres.xxxx:SUASENHA@aws-0-regiao.pooler.supabase.com:5432/postgres'
 ```
 
-Não aparece nada na tela: é normal. A variável vale só para esse terminal e some quando você o fecha. Use **o mesmo terminal** até o fim do guia.
-
-Nos comandos abaixo, `$URL_DO_ENSAIO` é para Git Bash; no PowerShell escreva `$env:URL_DO_ENSAIO`.
+Não aparece nada na tela: é normal. A variável vale só para esse terminal e some quando você o fecha. Use **o mesmo terminal** até o fim do guia. (O histórico do terminal pode guardar essa linha; não tem problema, porque o projeto de ensaio será apagado no fim.)
 
 Teste a conexão:
 
@@ -84,7 +76,16 @@ Termina com `Finished supabase db push.` Isso cria as tabelas, as regras de segu
 
 ## 4. Baixar e descriptografar o backup
 
-1. No GitHub: **Actions → Backup semanal do banco →** a execução verde mais recente → **Artifacts** → baixe `backup-AAAA-MM-DD` (vem num `.zip`) e extraia. Dentro tem `backup-AAAA-MM-DD.sql.gpg`.
+O backup descriptografado tem seus dados pessoais sem proteção, e o repositório é **público**. Por isso, trabalhe numa pasta **fora** do projeto:
+
+```
+mkdir -p ~/ensaio-backup
+cd ~/ensaio-backup
+```
+
+(`~` é a sua pasta de usuário, por exemplo `C:\Users\SeuNome`.) Os comandos `psql` dos próximos passos podem ser rodados daí mesmo; só o passo 3 (migrações) precisa ser feito na pasta do projeto, então faça-o antes, como está na ordem do guia.
+
+1. No GitHub: **Actions → Backup semanal do banco →** a execução verde mais recente → **Artifacts** → baixe `backup-AAAA-MM-DD` (vem num `.zip`) e extraia **dentro de `~/ensaio-backup`** (na pasta do usuário). Dentro tem `backup-AAAA-MM-DD.sql.gpg`.
 2. Descriptografe (troque a data pela do seu arquivo):
 
 ```
@@ -101,9 +102,9 @@ Dica: confira que o arquivo não está vazio e começa com texto SQL:
 head -5 backup.sql
 ```
 
-(PowerShell: `Get-Content backup.sql -TotalCount 5`.) Deve mostrar linhas como `-- PostgreSQL database dump`.
+Deve mostrar linhas como `-- PostgreSQL database dump`.
 
-Não commite o `backup.sql`: ele tem seus dados pessoais sem proteção. Apague no passo 7.
+Nunca coloque o `backup.sql` dentro da pasta do projeto (o `.gitignore` também o bloqueia, mas não conte só com isso). Apague no passo 7.
 
 ## 5. Carregar os dados
 
@@ -125,7 +126,9 @@ Nada foi aplicado. Leia a primeira linha com `ERROR`.
 - **`duplicate key value violates unique constraint` numa tabela `auth.xxx`:** o projeto novo já veio com alguma linha nessa tabela. Como é um projeto de teste, esvazie a tabela e repita o passo 5: `psql "$URL_DO_ENSAIO" -c "TRUNCATE auth.xxx CASCADE"` (troque `xxx` pelo nome da tabela do erro). Anote qual tabela foi: o guia deve ser atualizado com ela.
 - **`permission denied to set parameter "session_replication_role"`:** a URL não é do usuário `postgres` (confira que copiou a do Session pooler, com `postgres.xxxx` no começo).
 - **`unrecognized configuration parameter`** ou outro erro de `SET` logo no começo: o `psql` é de versão errada. Veja o passo 0.
-- **`relation ... does not exist`:** faltou o passo 3 (migrações).
+- **`relation ... does not exist`:** pode ser que faltou o passo 3 (migrações), ou que o Supabase mudou a estrutura de alguma tabela de `auth` entre o projeto de verdade e o novo. Se for tabela de `public`, refaça o passo 3. Se for de `auth`, anote o nome e avise: o guia precisa de ajuste.
+- **`column ... does not exist`:** a estrutura do `auth` mudou entre os dois projetos (o Supabase atualiza o `auth` com o tempo). Anote a tabela e a coluna e avise; a correção é ajustar o backup para essa tabela.
+- **`permission denied` (em outra tabela ou comando):** a URL não é a do **Session pooler** com o usuário `postgres.xxxx`. Copie de novo pelo botão **Connect**.
 
 ## 6. Conferir que os dados voltaram
 
@@ -139,17 +142,27 @@ Deve mostrar uma linha com `usuarios`, `perfis` e `habitos` maiores que zero.
 
 Depois, olhe no painel: **Table Editor** do projeto de ensaio → tabelas `habits`, `habit_logs` e `tasks`. Seus hábitos, marcações e tarefas devem estar lá.
 
-Opcional, a prova final (entrar no app apontando para o ensaio): copie seu `.env.local` para um arquivo temporário, troque a URL e a chave pública pelas do projeto de ensaio (**Project Settings → API**), rode `npm run dev` e entre com seu login. Seus hábitos devem aparecer. Quando terminar, **volte o `.env.local` ao original**. Obs.: Google e e-mail só funcionam se você reconfigurar o Auth do ensaio; o backup não leva essas configurações.
+Opcional, a prova final (entrar no app apontando para o ensaio):
+
+1. Volte para a pasta do projeto (`cd` até ela) e crie o arquivo `.env.development.local` com **só estas duas linhas**, usando a URL e a chave pública do projeto de ensaio (**Project Settings → API**):
+
+```
+VITE_SUPABASE_URL=https://xxxx.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sua-chave-publica
+```
+
+   O Vite dá prioridade a esse arquivo sobre o `.env.local` quando roda em modo de desenvolvimento, então o `.env.local` de verdade **não precisa ser mexido**. Ele já é ignorado pelo Git.
+2. Rode `npm run dev`, abra o endereço que aparecer e entre com seu e-mail (login por código do e-mail funciona num projeto novo). Seus hábitos devem aparecer. O login com Google só funciona se você configurar o Google no Auth do ensaio; não é necessário.
+3. Pare o `npm run dev` (Ctrl+C). O arquivo é apagado no passo 7.
 
 ## 7. Limpar tudo
 
-1. Apague o arquivo descriptografado (e o `.gpg`, se quiser):
+1. Apague a pasta do ensaio, com o arquivo descriptografado:
 
 ```
-rm backup.sql
+cd ~
+rm -r ~/ensaio-backup
 ```
-
-(PowerShell: `Remove-Item backup.sql`.)
 
 2. Apague a variável do terminal, ou simplesmente feche o terminal:
 
@@ -157,9 +170,7 @@ rm backup.sql
 unset URL_DO_ENSAIO
 ```
 
-(PowerShell: `Remove-Item Env:URL_DO_ENSAIO`.)
-
 3. No painel do Supabase, abra o projeto `habit-tracker-ensaio` → **Project Settings → General → Delete project**. Confirme.
-4. Se criou um `.env.local` temporário, apague-o.
+4. Se fez a prova opcional do passo 6, apague o `.env.development.local` na pasta do projeto.
 
 Pronto: você provou que o backup abre e que os dados voltam.

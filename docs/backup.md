@@ -42,19 +42,9 @@ Não commite o `backup.sql`: ele tem dados pessoais sem proteção. Apague quand
 
 ## Restaurar num projeto novo
 
-1. Crie um projeto novo no Supabase e pegue a connection string dele (Session pooler).
-2. Aponte o `.env.local` para o projeto novo e aplique as migrações (elas criam as tabelas, regras e segurança): `npm run db:push`.
-3. Carregue os dados do backup:
+O passo a passo (com ensaio num projeto de teste) está em [restaurar-backup.md](restaurar-backup.md).
 
-```
-psql "URL_SESSION_POOLER_DO_PROJETO_NOVO" --single-transaction -v ON_ERROR_STOP=1 -c "SET session_replication_role = replica" -f backup.sql
-```
-
-   O `session_replication_role = replica` desliga, só durante a carga, as verificações e os gatilhos automáticos do banco. Assim os dados entram exatamente como foram salvos, sem o banco tentar criar coisas por conta própria (como os perfis) nem reclamar da ordem das tabelas.
-4. **Qualquer erro significa que a restauração falhou e NADA foi aplicado** (tudo roda numa transação só). Então é seguro corrigir o problema e tentar de novo.
-5. Depois de restaurar:
-   - Aponte o `.env.local` (e, depois, o app publicado) para a URL e as chaves do projeto novo. Se era só um teste, volte o `.env.local` para o projeto de verdade.
-   - Refaça as configurações de Auth, que **não** estão no backup: modelo de e-mail, SMTP (Brevo), Google e URLs de redirecionamento.
+Lembre: as configurações de Auth (modelo de e-mail, SMTP, Google, URLs de redirecionamento) **não** estão no backup e precisam ser refeitas no projeto novo.
 
 ## Atenção: agendamento desliga sozinho
 

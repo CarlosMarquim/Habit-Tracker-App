@@ -37,3 +37,9 @@ dev-dist
 *.njsproj
 *.sln
 *.sw?
+
+# Backups descriptografados (dados pessoais; repositório público)
+backup.sql
+*.sql.gpg
+backup-*.zip
+.env.development.local
