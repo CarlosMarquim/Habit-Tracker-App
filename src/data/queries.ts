@@ -21,8 +21,9 @@ export function habitsQuery(db: SupabaseClient) {
   return queryOptions({ queryKey: ['habits'], queryFn: () => listHabits(db) })
 }
 
-export function doneQuery(db: SupabaseClient, from: CalendarDate, to: CalendarDate) {
-  return queryOptions({ queryKey: ['done', from, to], queryFn: () => listDone(db, from, to) })
+/** Sem fim: a virada do dia não troca a chave, e sem internet as marcações de ontem seguem na tela. */
+export function doneQuery(db: SupabaseClient, from: CalendarDate) {
+  return queryOptions({ queryKey: ['done', from], queryFn: () => listDone(db, from) })
 }
 
 export function blockTypesQuery(db: SupabaseClient) {
@@ -66,5 +67,15 @@ export function tasksQuery(db: SupabaseClient) {
 }
 
 export function createQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } })
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30_000,
+        // Precisa ser ≥ maxAge do cache guardado, senão a consulta some antes de ser gravada.
+        gcTime: 7 * 24 * 60 * 60 * 1000,
+        // A Tarefa 4 relê depois de enviar a fila, não ao voltar a internet.
+        refetchOnReconnect: false,
+      },
+    },
+  })
 }

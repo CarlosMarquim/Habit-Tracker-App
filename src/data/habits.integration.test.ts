@@ -64,7 +64,7 @@ describe('hábitos (banco real)', () => {
     await setHabitDone(a.db, habit.id, '2026-12-20', true)
     await setHabitDone(a.db, habit.id, '2026-12-20', true)
 
-    const done = await listDone(a.db, '2026-12-20', '2026-12-20')
+    const done = await listDone(a.db, '2026-12-20')
     expect(done.get('2026-12-20')?.has(habit.id)).toBe(true)
     await deleteHabit(a.db, habit.id)
   })
@@ -76,9 +76,12 @@ describe('hábitos (banco real)', () => {
     await setHabitDone(a.db, habit.id, '2026-12-20', true)
     await setHabitDone(a.db, habit.id, '2026-12-20', false)
 
-    const done = await listDone(a.db, '2026-12-19', '2026-12-20')
+    const done = await listDone(a.db, '2026-12-19')
     expect(done.get('2026-12-19')?.has(habit.id)).toBe(true)
     expect(done.get('2026-12-20')?.has(habit.id) ?? false).toBe(false)
+    // lê de `from` em diante: o dia anterior fica de fora
+    const later = await listDone(a.db, '2026-12-20')
+    expect(later.has('2026-12-19')).toBe(false)
     await deleteHabit(a.db, habit.id)
   })
 
@@ -89,7 +92,7 @@ describe('hábitos (banco real)', () => {
     await setHabitDone(a.db, habit.id, '2026-12-20', true)
     await deleteHabit(a.db, habit.id)
 
-    const done = await listDone(a.db, '2026-12-19', '2026-12-20')
+    const done = await listDone(a.db, '2026-12-19')
     expect(done.size).toBe(0)
     const { data } = await a.db.from('habit_logs').select('*').eq('habit_id', habit.id)
     expect(data).toEqual([])
@@ -114,7 +117,7 @@ describe('hábitos (banco real)', () => {
     const { error } = await a.db.from('habit_logs').insert(off)
     expect(error).toBeNull()
 
-    const done = await listDone(a.db, '2024-01-01', '2026-12-31')
+    const done = await listDone(a.db, '2024-01-01')
     let total = 0
     for (const ids of done.values()) total += ids.size
     expect(total).toBe(rows.length)

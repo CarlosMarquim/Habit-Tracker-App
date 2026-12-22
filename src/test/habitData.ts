@@ -22,11 +22,11 @@ export function feitos(from: CalendarDate, to: CalendarDate, ids: string[], outr
 export const jaComecou: [QueryKey, unknown] = [['habits'], [habito('antigo', 'Antigo', '2026-01-05', { periods: [{ start: '2026-01-05', end: '2026-01-10' }] })]]
 
 /** O cache como as consultas de hábitos o deixariam. */
-export function seedHabitos(habits: HabitRecord[], done: DoneIndex, today: CalendarDate): [QueryKey, unknown][] {
+export function seedHabitos(habits: HabitRecord[], done: DoneIndex, _today: CalendarDate): [QueryKey, unknown][] {
   const first = firstDay(habits)
   return [
     [['profile'], { id: 'u1', name: 'Ana', theme: 'system' }],
     [['habits'], habits],
-    ...(first === null ? [] : [[['done', first, today], done] as [QueryKey, unknown]]),
+    ...(first === null ? [] : [[['done', first], done] as [QueryKey, unknown]]),
   ]
 }

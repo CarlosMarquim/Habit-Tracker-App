@@ -53,11 +53,7 @@ describe('consultas do TanStack Query (banco real)', () => {
     const db = a.db
     expect(profileQuery(db).queryKey).toEqual(['profile'])
     expect(habitsQuery(db).queryKey).toEqual(['habits'])
-    expect(doneQuery(db, '2026-12-01', '2026-12-31').queryKey).toEqual([
-      'done',
-      '2026-12-01',
-      '2026-12-31',
-    ])
+    expect(doneQuery(db, '2026-12-01').queryKey).toEqual(['done', '2026-12-01'])
     expect(blockTypesQuery(db).queryKey).toEqual(['blockTypes'])
     expect(baseBlocksQuery(db).queryKey).toEqual(['baseBlocks'])
     expect(storedWeekQuery(db, '2026-12-21').queryKey).toEqual(['week', '2026-12-21'])

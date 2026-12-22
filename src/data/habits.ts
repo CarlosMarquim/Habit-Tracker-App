@@ -75,7 +75,6 @@ export async function deleteHabit(db: SupabaseClient, id: string): Promise<void>
 export async function listDone(
   db: SupabaseClient,
   from: CalendarDate,
-  to: CalendarDate,
 ): Promise<DoneIndex> {
   // Só os registros "feito" importam (o índice ignora os desmarcados). Paginado por causa do
   // limite de 1000 linhas da API; a ordem fixa evita pular ou repetir linhas entre páginas.
@@ -85,7 +84,6 @@ export async function listDone(
       .select('*')
       .eq('done', true)
       .gte('date', from)
-      .lte('date', to)
       .order('date', { ascending: true })
       .order('habit_id', { ascending: true })
       .range(lo, hi),

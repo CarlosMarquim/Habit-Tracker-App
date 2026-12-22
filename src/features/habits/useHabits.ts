@@ -1,4 +1,4 @@
-import { keepPreviousData, useQuery, type UseQueryResult } from '@tanstack/react-query'
+import { useQuery, type UseQueryResult } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useOptimistic } from '../../app/useOptimistic'
 import { useToday } from '../../app/useToday'
@@ -29,10 +29,8 @@ export function useHabits(): {
   const habits = habitsResult.data ?? NO_HABITS
   const first = firstDay(habits)
   const doneResult = useQuery({
-    ...doneQuery(supabase, first ?? today, today),
+    ...doneQuery(supabase, first ?? today),
     enabled: first !== null,
-    // À meia-noite o intervalo muda: as marcações que já temos seguem na tela enquanto relê.
-    placeholderData: keepPreviousData,
   })
   const done = doneResult.data ?? NOTHING_DONE
   const streak = useMemo(() => computeStreak(habits, done, today), [habits, done, today])
