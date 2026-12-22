@@ -6,6 +6,7 @@ import {
   type Persister,
   type PersistQueryClientOptions,
 } from '@tanstack/react-query-persist-client'
+import { storedSession } from '../auth/storedSession'
 
 export const CACHE_KEY = 'app-cache'
 export const OWNER_KEY = 'app-cache-owner'
@@ -49,13 +50,33 @@ export function deviceStorage(): Storage | undefined {
   }
 }
 
-export const persister: Persister = createSyncStoragePersister({
+const storagePersister: Persister = createSyncStoragePersister({
   storage: deviceStorage(),
   key: CACHE_KEY,
   serialize,
   deserialize,
   throttleTime: 500,
 })
+
+/**
+ * O cache guardado é de quem tem a sessão guardada no aparelho. Conferido antes de restaurar, sem esperar a
+ * rede: restaurado, a fila de outra pessoa poderia ser enviada (ao voltar a rede ou o foco) com a conta nova.
+ */
+function belongsToStoredSession(): boolean {
+  const userId = storedSession()?.user.id
+  if (userId === undefined) return false
+  const owner = cacheOwner()
+  return owner === null || owner === userId
+}
+
+export const persister: Persister = {
+  ...storagePersister,
+  restoreClient: () => {
+    if (belongsToStoredSession()) return storagePersister.restoreClient()
+    forgetDeviceCache()
+    return undefined
+  },
+}
 
 /** Só as ações offline ainda pendentes vão para o aparelho (`meta.offline` vem da Tarefa 3). */
 export function shouldDehydrateMutation(mutation: Mutation): boolean {

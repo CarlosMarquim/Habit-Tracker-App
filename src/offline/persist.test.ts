@@ -10,10 +10,12 @@ import {
   deviceStorage,
   flushOnHide,
   forgetDeviceCache,
+  persister,
   serialize,
   setCacheOwner,
   shouldDehydrateMutation,
 } from './persist'
+import { authStorageKey } from '../auth/storedSession'
 
 function clientWith(key: unknown[], data: unknown): PersistedClient {
   return {
@@ -134,5 +136,44 @@ describe('persistência do cache', () => {
     expect(() => forgetDeviceCache()).not.toThrow()
     expect(() => setCacheOwner('u2')).not.toThrow()
     expect(cacheOwner()).toBeNull()
+  })
+})
+
+describe('dono do cache ao restaurar', () => {
+  const URL = 'https://abcdwxyz.supabase.co'
+  const entrar = (id: string) =>
+    localStorage.setItem(authStorageKey(URL), JSON.stringify({ access_token: 'a', refresh_token: 'r', user: { id } }))
+  const guardar = () => localStorage.setItem(CACHE_KEY, serialize(clientWith(['profile'], { id: 'anterior' })))
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    localStorage.clear()
+  })
+
+  it('cache de outra pessoa nem é restaurado: é apagado antes de virar fila', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', URL)
+    setCacheOwner('anterior')
+    guardar()
+    entrar('nova')
+    expect(await persister.restoreClient()).toBeUndefined()
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull()
+    expect(localStorage.getItem(OWNER_KEY)).toBeNull()
+  })
+
+  it('sem ninguém com sessão guardada, também não restaura', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', URL)
+    setCacheOwner('anterior')
+    guardar()
+    expect(await persister.restoreClient()).toBeUndefined()
+    expect(localStorage.getItem(CACHE_KEY)).toBeNull()
+  })
+
+  it('cache da mesma pessoa, ou ainda sem dono, é restaurado', async () => {
+    vi.stubEnv('VITE_SUPABASE_URL', URL)
+    entrar('u1')
+    guardar()
+    expect(await persister.restoreClient()).toBeDefined()
+    setCacheOwner('u1')
+    expect(await persister.restoreClient()).toBeDefined()
   })
 })

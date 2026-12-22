@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { hydrate, onlineManager, QueryClientProvider, useQuery, type QueryClient } from '@tanstack/react-query'
+import { dehydrate, focusManager, hydrate, onlineManager, QueryClientProvider, useQuery, type QueryClient } from '@tanstack/react-query'
+import { persistQueryClientRestore } from '@tanstack/react-query-persist-client'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { ToastProvider } from '../app/ToastProvider'
+import { applyTheme } from '../lib/theme'
 import { listDone } from '../data/habits'
 import { createQueryClient, doneQuery, tasksQuery } from '../data/queries'
 import { supabase } from '../data/supabase'
@@ -13,7 +15,8 @@ import { useToggleHabit } from '../features/habits/useHabits'
 import { feitos, habito, seedHabitos } from '../test/habitData'
 import { actionKey, notifyLostAction, OFFLINE_ACTIONS, type OfflineVars } from './actions'
 import { OfflineSync } from './OfflineSync'
-import { CACHE_KEY, cacheOwner, deserialize, serialize, setCacheOwner } from './persist'
+import { authStorageKey } from '../auth/storedSession'
+import { CACHE_KEY, CACHE_VERSION, cacheOwner, deserialize, persistOptions, serialize, setCacheOwner, shouldDehydrateMutation } from './persist'
 import { prefetchAhead } from './prefetch'
 import { restoreAndSend } from './sync'
 
@@ -29,6 +32,7 @@ vi.mock('../data/tasks', async (original) => ({
 vi.mock('./prefetch', () => ({ prefetchAhead: vi.fn() }))
 
 const HOJE: CalendarDate = '2026-12-18'
+const SUPABASE_URL = 'https://abcdwxyz.supabase.co'
 const ler = habito('ler', 'Ler', '2026-12-10')
 const MARCA: OfflineVars['habit.mark'] = { habitId: 'ler', date: HOJE, done: true }
 
@@ -142,7 +146,56 @@ it('a abertura não espera mais de 5 s pela fila', async () => {
   expect(opened).toBe(false)
   await vi.advanceTimersByTimeAsync(1)
   expect(opened).toBe(true)
+  expect(invalidate).not.toHaveBeenCalled() // a fila ainda está sendo enviada: reler agora esconderia a marca
+})
+
+it('fila que passa dos 5 s: a tela abre, e só relê quando a fila termina', async () => {
+  vi.useFakeTimers({ now: new Date(2026, 11, 18, 12) })
+  setCacheOwner('u1')
+  hydrateWithPausedMark(qc)
+  let enviar!: () => void
+  sent.mockImplementation(() => new Promise<void>((resolve) => (enviar = resolve)))
+  const invalidate = vi.spyOn(qc, 'invalidateQueries')
+  const opening = restoreAndSend(qc, async () => 'u1')
+  await vi.advanceTimersByTimeAsync(5_000)
+  await opening
+  expect(invalidate).not.toHaveBeenCalledWith()
+
+  enviar()
+  await vi.advanceTimersByTimeAsync(0)
   expect(invalidate).toHaveBeenCalledWith()
+})
+
+it('fila de outra pessoa não é enviada nem se a rede ou o foco voltarem enquanto a conta é lida', async () => {
+  vi.stubEnv('VITE_SUPABASE_URL', SUPABASE_URL)
+  localStorage.setItem(authStorageKey(SUPABASE_URL), JSON.stringify({ access_token: 'a', refresh_token: 'r', user: { id: 'nova' } }))
+  setCacheOwner('anterior')
+  const anterior = createQueryClient()
+  hydrateWithPausedMark(anterior)
+  localStorage.setItem(CACHE_KEY, serialize({ timestamp: Date.now(), buster: CACHE_VERSION, clientState: dehydrate(anterior, { shouldDehydrateMutation }) }))
+
+  qc.mount() // como o QueryClientProvider: escuta a rede e o foco
+  await persistQueryClientRestore({ queryClient: qc, ...persistOptions })
+  let responder!: (id: string) => void
+  const opening = restoreAndSend(qc, () => new Promise((resolve) => (responder = resolve)))
+  act(() => onlineManager.setOnline(false))
+  act(() => onlineManager.setOnline(true))
+  act(() => focusManager.setFocused(true))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  responder('nova')
+  await opening
+  expect(sent).not.toHaveBeenCalled()
+  expect(qc.getMutationCache().getAll()).toHaveLength(0)
+  qc.unmount()
+  focusManager.setFocused(undefined)
+  vi.unstubAllEnvs()
+})
+
+it('cache de outra pessoa: o tema dela também some', async () => {
+  setCacheOwner('anterior')
+  applyTheme('light')
+  await restoreAndSend(qc, async () => 'nova')
+  expect(document.documentElement.dataset.theme).toBeUndefined()
 })
 
 /** Uma tela com a marca de hoje e as tarefas, ligadas ao banco de mentira, e o `OfflineSync`. */
