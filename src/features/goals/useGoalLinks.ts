@@ -189,7 +189,7 @@ export function useCarryOver(layer: GoalLayer, period: string): CarryOver {
         if (item.step === 'repair') await save({ id: item.copyId, patch: { linkedTypeIds: goal.linkedTypeIds } })
         if (item.step === 'create') {
           const parent = parents.goals.find((g) => g.id === goal.parentId) ?? null
-          await save({ create: carryOver(goal, period, copyIdFor(goal.id, period), parent) })
+          await save({ create: carryOver(goal, period, copyIdFor(goal.id, period), parent), carried: true })
         }
         markHandled(user, [goal.id])
       }),

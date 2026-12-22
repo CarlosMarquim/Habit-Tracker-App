@@ -43,7 +43,7 @@ export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: {
       <div className="flex flex-col gap-2">
         {choices.map((choice) => (
           <ListRow
-            key={choice.id}
+            key={choice.key}
             title={choice.name}
             subtitle={choice.targetText ?? undefined}
             icon={choice.icon}
@@ -57,7 +57,7 @@ export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: {
                 aria-label={`Adicionar ${choice.name}`}
                 aria-pressed={choice.chosen}
                 disabled={saving}
-                onClick={() => setChoices((list) => list.map((c) => (c.id === choice.id ? { ...c, chosen: !c.chosen } : c)))}
+                onClick={() => setChoices((list) => list.map((c) => (c.key === choice.key ? { ...c, chosen: !c.chosen } : c)))}
               >
                 <Icon name={choice.chosen ? 'check' : 'mais'} size={20} />
               </button>
@@ -71,7 +71,7 @@ export function HabitsStep({ choices: { choices, setChoices, sent }, onDone }: {
         open={creating}
         habit={null}
         onCreate={async (item) => {
-          setChoices((list) => [...list, { ...item, id: newId(), chosen: true }])
+          setChoices((list) => [...list, { ...item, key: newId(), chosen: true, suggested: false }])
           return true
         }}
         onClose={() => setCreating(false)}

@@ -67,19 +67,40 @@ async function setLinks(db: SupabaseClient, goalId: string, typeIds: string[]): 
   if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
+/** `carried`: a cópia de uma meta trazida de outro período, com id que dois aparelhos calculam igual. */
+export interface SaveGoalOptions {
+  carried?: boolean
+}
+
 /**
  * Cria a meta e depois as ligações com tipos de bloco: não é atômico. Se as ligações falham, apaga a meta
  * para não sobrar uma pela metade. Se nem isso der, chamar de novo com o mesmo id conserta.
+ *
+ * Uma cópia trazida só entra se ainda não existir: se outro aparelho já a trouxe, o título, o progresso e as
+ * ligações que ele mexeu ficam como estão, e a meta só é apagada na falha se foi esta chamada que a criou.
  */
-export async function saveGoal(db: SupabaseClient, goal: Goal): Promise<void> {
-  const { error } = await db.from('goals').upsert(goalToRow(goal))
+export async function saveGoal(db: SupabaseClient, goal: Goal, { carried = false }: SaveGoalOptions = {}): Promise<void> {
+  const row = goalToRow(goal)
+  const { data, error } = carried
+    ? await db.from('goals').upsert(row, { onConflict: 'id', ignoreDuplicates: true }).select('id')
+    : await db.from('goals').upsert(row)
   if (error) throw goalWriteError(error)
+  const created = !carried || (data?.length ?? 0) > 0
   try {
-    await setLinks(db, goal.id, goal.linkedTypeIds)
+    if (carried) await addLinks(db, goal.id, goal.linkedTypeIds)
+    else await setLinks(db, goal.id, goal.linkedTypeIds)
   } catch (linkError) {
-    await deleteGoal(db, goal.id).catch(() => {}) // o erro que importa é o das ligações
+    if (created) await deleteGoal(db, goal.id).catch(() => {}) // o erro que importa é o das ligações
     throw linkError
   }
+}
+
+/** Só acrescenta as ligações que faltam, sem tirar as que outro aparelho já mexeu. */
+async function addLinks(db: SupabaseClient, goalId: string, typeIds: string[]): Promise<void> {
+  if (typeIds.length === 0) return
+  const rows = typeIds.map((typeId) => ({ goal_id: goalId, type_id: typeId }))
+  const { error } = await db.from('goal_block_types').upsert(rows, { onConflict: 'goal_id,type_id', ignoreDuplicates: true })
+  if (error) throw error.code === '23503' ? new BlockTypeGoneError() : error
 }
 
 /** Os campos que mudam depois de a meta existir. */

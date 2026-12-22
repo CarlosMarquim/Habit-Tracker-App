@@ -5,9 +5,11 @@ import userEvent from '@testing-library/user-event'
 import { useNavigate } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest'
 import { AppRoutes } from '../../app/router'
+import { saveBaseBlock } from '../../data/agenda'
 import { deleteHabit, listDone, listHabits, saveHabits } from '../../data/habits'
 import { getProfile } from '../../data/profile'
 import type { HabitRecord } from '../../data/records'
+import { stableId } from '../../lib/id'
 import { bank, mockWeeks, resetBank } from '../../test/agendaBank'
 import { habito } from '../../test/habitData'
 import { renderApp } from '../../test/render'
@@ -218,6 +220,20 @@ describe('passo 1: hábitos', () => {
     expect(localStorage.getItem('comecou:completa')).toBe('1')
   })
 
+  it('a sugestão escolhida tem o id da conta e do nome, igual em qualquer aparelho; o hábito digitado tem id próprio', async () => {
+    await passo1('estavel')
+    await tocar('Adicionar Dieta limpa')
+    await tocar('Criar outro')
+    await userEvent.type(screen.getByLabelText('Nome'), 'Dieta limpa')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Criar hábito' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await tocar('Continuar')
+    await titulo('Sua rotina base')
+    const [sugerido, digitado] = banco
+    expect(sugerido.id).toBe(stableId('habit', 'estavel', 'dieta limpa'))
+    expect(digitado.id).not.toBe(sugerido.id)
+  })
+
   it('Continuar fica desativado sem nenhum hábito escolhido', async () => {
     await passo1('nenhum')
     expect(botao('Continuar')).toBeDisabled()
@@ -358,6 +374,29 @@ describe('passo 2: rotina base', () => {
     await tocar('Salvar rotina')
     expect(await titulo('Hoje')).toBeInTheDocument()
   })
+})
+
+it('no passo 2, tentar de novo depois de uma falha manda o mesmo id; abrir a folha outra vez gera outro', async () => {
+  await passo2('rotina-id')
+  await screen.findAllByText('Nenhum bloco')
+  const novoBloco = async (dia: string) => {
+    await tocar(`Adicionar bloco: ${dia}`)
+    await userEvent.click(within(screen.getByRole('dialog', { name: 'Novo bloco' })).getByRole('button', { name: 'Trabalho' }))
+  }
+  const enviarBloco = () => userEvent.click(within(screen.getByRole('dialog', { name: 'Novo bloco' })).getByRole('button', { name: 'Adicionar bloco' }))
+  vi.mocked(saveBaseBlock).mockRejectedValueOnce(new Error('sem rede'))
+  await novoBloco('Terça')
+  await enviarBloco()
+  expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+  await enviarBloco()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await novoBloco('Quarta')
+  await enviarBloco()
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  const ids = vi.mocked(saveBaseBlock).mock.calls.map(([, block]) => block.id)
+  expect(ids).toHaveLength(3)
+  expect(ids[1]).toBe(ids[0])
+  expect(ids[2]).not.toBe(ids[0])
 })
 
 it('sem poder guardar a marca, o primeiro uso termina e não volta nesta sessão', async () => {

@@ -48,11 +48,19 @@ describe('agenda', () => {
 
   it('repetir a semana passada copia os blocos sem as marcações', () => {
     const previous = materializeWeek('2026-12-21', base).map((b, i) => (i === 0 ? { ...b, done: true, actualMinutes: 60 } : b))
-    let n = 0
-    const copy = repeatWeek(previous, '2026-12-28', () => `n${++n}`)
-    expect(copy.map((b) => [b.id, b.date, b.done, b.actualMinutes])).toEqual([
-      ['n1', '2026-12-28', false, null], ['n2', '2026-12-29', false, null], ['n3', '2027-01-01', false, null],
+    const copy = repeatWeek(previous, '2026-12-28')
+    expect(copy.map((b) => [b.date, b.done, b.actualMinutes])).toEqual([
+      ['2026-12-28', false, null], ['2026-12-29', false, null], ['2027-01-01', false, null],
     ])
+  })
+
+  it('repetir a mesma semana em dois aparelhos gera os mesmos ids, e semanas diferentes geram ids diferentes', () => {
+    const previous = materializeWeek('2026-12-21', base)
+    const a = repeatWeek(previous, '2026-12-28').map((b) => b.id)
+    const b = repeatWeek(previous, '2026-12-28').map((b) => b.id)
+    expect(a).toEqual(b)
+    expect(new Set(a).size).toBe(3)
+    expect(repeatWeek(previous, '2027-01-04').map((b) => b.id)).not.toEqual(a)
   })
 
   it('marcar como feito assume a duração planejada', () => {

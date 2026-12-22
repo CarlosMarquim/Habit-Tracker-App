@@ -264,6 +264,25 @@ describe('tipo dentro da folha do bloco', () => {
     expect(bank.base).toHaveLength(1)
   })
 
+  it('tentar de novo depois de uma falha manda o mesmo id; só abrir a folha outra vez gera outro', async () => {
+    abrir({ types: [tipo('fac', 'Faculdade')] })
+    vi.mocked(saveBaseBlock).mockRejectedValueOnce(new Error('sem rede'))
+    await adicionarEm('Segunda')
+    await userEvent.click(botao('Faculdade'))
+    await enviar()
+    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    await enviar()
+    await waitFor(() => expect(folha('Novo bloco')).toBeNull())
+    await adicionarEm('Segunda')
+    await userEvent.click(botao('Faculdade'))
+    await enviar()
+    await waitFor(() => expect(folha('Novo bloco')).toBeNull())
+    const ids = vi.mocked(saveBaseBlock).mock.calls.map(([, block]) => block.id)
+    expect(ids).toHaveLength(3)
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
   it('se o tipo falhar, o bloco nem é enviado', async () => {
     abrir({})
     vi.mocked(saveBlockType).mockRejectedValueOnce(new Error('sem rede'))

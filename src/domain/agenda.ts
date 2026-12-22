@@ -1,3 +1,4 @@
+import { stableId } from '../lib/id'
 import { dayOfWeek, weekDays, weekStart, type CalendarDate, type Weekday } from './dates'
 
 export type Time = string // 'HH:MM', 24 h
@@ -100,11 +101,12 @@ export function weeksAffectedByBaseChange(stored: StoredWeek[], today: CalendarD
     .sort()
 }
 
-export function repeatWeek(previous: WeekBlock[], targetWeekStart: CalendarDate, newId: () => string): WeekBlock[] {
+/** Os ids saem do bloco de origem e da semana: dois aparelhos que repetem a mesma semana geram os mesmos blocos. */
+export function repeatWeek(previous: WeekBlock[], targetWeekStart: CalendarDate): WeekBlock[] {
   const days = weekDays(targetWeekStart)
   return previous.map((b) => ({
     ...b,
-    id: newId(),
+    id: stableId('repeat', b.id, targetWeekStart),
     date: days[dayOfWeek(b.date) - 1],
     done: false,
     actualMinutes: null,

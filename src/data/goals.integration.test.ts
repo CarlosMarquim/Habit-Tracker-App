@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { Goal } from '../domain/goals'
+import { stableId } from '../lib/id'
 import { BlockTypeGoneError, deleteBlockType, saveBlockType } from './agenda'
 import { deleteGoal, GoalGoneError, listChildGoals, listGoals, ParentGoalGoneError, saveGoal, updateGoal } from './goals'
 import { createTestUser, deleteTestUsers, type TestUser } from './integration-helpers'
@@ -59,6 +60,30 @@ describe('metas (banco real)', () => {
     expect(loaded.autoMode).toBe('hours')
     expect([...loaded.linkedTypeIds].sort()).toEqual([t1, t2].sort())
     expect(loaded).toEqual({ ...goal, linkedTypeIds: loaded.linkedTypeIds })
+  })
+
+  it('trazer a mesma meta em dois aparelhos deixa uma só e não zera o progresso', async () => {
+    const t1 = await makeType('Treino')
+    const origin = makeGoal({ period: '2026-12-14', autoMode: 'hours', linkedTypeIds: [t1] })
+    await saveGoal(a.db, origin)
+    const copy = { ...origin, id: stableId('carry', origin.id, '2026-12-21'), period: '2026-12-21', manualProgress: 0 }
+
+    await saveGoal(a.db, copy, { carried: true }) // primeiro aparelho
+    await updateGoal(a.db, copy.id, { manualProgress: 3, title: 'Mudei o nome' })
+    await saveGoal(a.db, copy, { carried: true }) // segundo aparelho, depois
+
+    const week = await listGoals(a.db, 'week', '2026-12-21')
+    expect(week).toHaveLength(1)
+    expect(week[0]).toMatchObject({ id: copy.id, manualProgress: 3, title: 'Mudei o nome', linkedTypeIds: [t1] })
+  })
+
+  it('trazer de novo uma cópia que perdeu um tipo ligado não apaga a cópia', async () => {
+    const t1 = await makeType('Treino')
+    const t2 = await makeType('Estudo')
+    const copy = makeGoal({ id: stableId('carry', 'x', '2026-12-21'), linkedTypeIds: [t1] })
+    await saveGoal(a.db, copy, { carried: true })
+    await saveGoal(a.db, { ...copy, linkedTypeIds: [t1, t2] }, { carried: true })
+    expect((await listGoals(a.db, 'week', '2026-12-21'))[0].linkedTypeIds.sort()).toEqual([t1, t2].sort())
   })
 
   it('trocar os tipos ligados substitui a lista', async () => {

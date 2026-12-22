@@ -437,6 +437,31 @@ describe('mudar blocos', () => {
     expect(within(await dia('Sábado, 26')).getByText('Faculdade')).toBeInTheDocument()
   })
 
+  it('tentar de novo depois de uma falha manda o mesmo id; só abrir a folha outra vez gera outro', async () => {
+    abrir({ weeks: [copia(ATUAL)] })
+    const adicionar = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Adicionar bloco' }))
+      await userEvent.click(within(folha('Novo bloco')!).getByRole('button', { name: 'Faculdade' }))
+    }
+    const enviarFolha = () => userEvent.click(within(folha('Novo bloco')!).getByRole('button', { name: 'Adicionar bloco' }))
+    await adicionar()
+    vi.mocked(saveWeekBlock).mockRejectedValueOnce(new Error('sem rede'))
+    await enviarFolha()
+    expect(await screen.findByText(AVISO_FALHA)).toBeInTheDocument()
+    await enviarFolha()
+    await waitFor(() => expect(folha('Novo bloco')).toBeNull())
+    await adicionar()
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(folha('Novo bloco')).toBeNull())
+    await adicionar()
+    await enviarFolha()
+    await waitFor(() => expect(folha('Novo bloco')).toBeNull())
+    const ids = vi.mocked(saveWeekBlock).mock.calls.map(([, block]) => block.id)
+    expect(ids).toHaveLength(3)
+    expect(ids[1]).toBe(ids[0])
+    expect(ids[2]).not.toBe(ids[0])
+  })
+
   it('remover tira o bloco só daquela semana', async () => {
     abrir({ weeks: [copia(ATUAL)] })
     await irPara('Próxima semana', '28 de dezembro a 3 de janeiro')

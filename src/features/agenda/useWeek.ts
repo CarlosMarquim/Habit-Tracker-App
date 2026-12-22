@@ -32,7 +32,6 @@ import {
   type WeekBlock,
 } from '../../domain/agenda'
 import { addDays, type CalendarDate } from '../../domain/dates'
-import { newId } from '../../lib/id'
 import type { OfflineVars } from '../../offline/actions'
 import { clearOutdated } from './outdatedWeeks'
 import { AGENDA_SCOPE, applyWrite, useBlockTypes, type Write } from './useRoutine'
@@ -239,7 +238,7 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
     save,
     remove: (id) => change.runAsync({ ...ofWeek, change: { remove: id } }),
     repeatPrevious() {
-      replace.runAsync({ ...ofWeek, blocks: repeatWeek(previous, start, newId) }).catch((error: unknown) => {
+      replace.runAsync({ ...ofWeek, blocks: repeatWeek(previous, start) }).catch((error: unknown) => {
         if (error instanceof WeekHasDoneBlocksError) toast.show({ message: error.message, icon: 'cadeado' })
       })
     },

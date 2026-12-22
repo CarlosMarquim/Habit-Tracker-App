@@ -68,9 +68,7 @@ O plano 4 terminou com as telas prontas e testadas, mas sem prometer nada sem in
 
 **Banco**
 
-- **Regra no banco contra duplicadas:** se dois aparelhos trouxerem as metas pendentes no mesmo instante, a mesma meta pode ser copiada duas vezes. Uma regra no banco (migração, com autorização do criador) impede isso. O mesmo vale para dois aparelhos criando os primeiros hábitos juntos.
-- **Blocos duplicados na Agenda:** dois aparelhos usando "Repetir semana passada" no mesmo instante podem duplicar os blocos da semana.
-- **Bloco duplicado depois de uma resposta perdida:** se o banco gravou o bloco mas a resposta não chegou, tentar de novo pode criar outro igual (vale para a Agenda e para a rotina do primeiro uso).
+- ✅ **Duplicadas entre aparelhos e depois de uma resposta perdida** (resolvido no plano 5, sem migração, com ids estáveis): a meta trazida, o bloco de "Repetir semana passada" e o hábito escolhido entre as sugestões do primeiro uso recebem um id calculado a partir da origem (`stableId`), então dois aparelhos chegam ao mesmo id e o banco guarda uma cópia só. A cópia de uma meta trazida não passa por cima de uma que já existe, para não zerar o progresso. O bloco novo já nasce com o id quando a folha abre, então tentar de novo depois de uma resposta perdida manda o mesmo id.
 
 **Pequenos ajustes anotados nas revisões**
 

@@ -31,7 +31,7 @@ export function OnboardingScreen() {
   const userId = useQuery(profileQuery(supabase)).data?.id
   const [visit] = useState(newId)
   // As escolhas ficam aqui: voltar do passo 2 ao 1 as mantém, com os mesmos ids.
-  const choices = useChoices()
+  const choices = useChoices(userId)
   const saved = location.state as StepState | null
   const step: Step = saved?.visit === visit ? saved.step : 'inicio'
   const goTo = (next: Step) => void navigate('/comecar', { state: { step: next, visit } satisfies StepState })

@@ -34,7 +34,7 @@ function placeGoal(queryClient: QueryClient, goal: Goal) {
   }
 }
 
-function applyGoalWrite(queryClient: QueryClient, write: Write<Goal, GoalPatch>) {
+function applyGoalWrite(queryClient: QueryClient, write: GoalWrite) {
   if ('create' in write) return placeGoal(queryClient, write.create)
   const { id, patch } = write
   const current = goalLists(queryClient)
@@ -58,9 +58,12 @@ function applyGoalRemoval(queryClient: QueryClient, id: string) {
   }
 }
 
+/** Como `Write`; `carried` marca a cópia de uma meta trazida, que não passa por cima de uma que já existe. */
+export type GoalWrite = Write<Goal, GoalPatch> | { create: Goal; carried: true }
+
 export interface GoalActions {
   /** Criar leva a meta inteira; editar, só o que mudou. A promessa falha se o banco recusar. */
-  save(write: Write<Goal, GoalPatch>): Promise<void>
+  save(write: GoalWrite): Promise<void>
   remove(id: string): Promise<void>
   /** Marca ou desmarca uma meta de concluir. */
   toggle(goal: Goal): void
@@ -70,9 +73,9 @@ export function useGoalActions(): GoalActions {
   const toast = useToast()
   const queryClient = useQueryClient()
 
-  const write = useOptimistic<Write<Goal, GoalPatch>>({
+  const write = useOptimistic<GoalWrite>({
     scope: SCOPE,
-    mutate: (vars) => ('create' in vars ? saveGoal(supabase, vars.create) : updateGoal(supabase, vars.id, vars.patch)),
+    mutate: (vars) => ('create' in vars ? saveGoal(supabase, vars.create, { carried: 'carried' in vars }) : updateGoal(supabase, vars.id, vars.patch)),
     apply: applyGoalWrite,
     keys: KEYS,
     explained: explains,
@@ -85,7 +88,7 @@ export function useGoalActions(): GoalActions {
     keys: KEYS,
   })
 
-  async function save(vars: Write<Goal, GoalPatch>) {
+  async function save(vars: GoalWrite) {
     try {
       await write.runAsync(vars)
     } catch (error) {

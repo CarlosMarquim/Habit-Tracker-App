@@ -9,6 +9,7 @@ import type { StoredWeek } from '../../domain/agenda'
 import type { Goal } from '../../domain/goals'
 import { bank, bloco, mockWeeks, resetBank, semana, tipo } from '../../test/agendaBank'
 import { goalBank, meta, mockGoals } from '../../test/goalBank'
+import { stableId } from '../../lib/id'
 import { renderApp } from '../../test/render'
 import { useCarryOver, type CarryOver } from './useGoalLinks'
 
@@ -414,6 +415,15 @@ describe('trazer as pendentes', () => {
     const ids = vi.mocked(saveGoal).mock.calls.filter(([, g]) => g.title === 'B').map(([, g]) => g.id)
     expect(ids).toHaveLength(2)
     expect(ids[1]).toBe(ids[0])
+  })
+
+  it('a cópia tem o id que qualquer aparelho calcularia, e é gravada sem passar por cima de uma existente', async () => {
+    abrir([passada('1', 'A')])
+    await screen.findByText('Trazer a pendente da semana passada')
+    await trazer()
+    await waitFor(() => expect(daSemana()).toHaveLength(1))
+    expect(vi.mocked(saveGoal).mock.calls[0][1].id).toBe(stableId('carry', '1', '2026-12-21'))
+    expect(vi.mocked(saveGoal).mock.calls[0][2]).toEqual({ carried: true })
   })
 
   it('dois toques seguidos trazem uma vez só', async () => {

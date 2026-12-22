@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react'
-import { newId } from '../../lib/id'
+import { stableId } from '../../lib/id'
 import { readFlag, setFlag } from '../../lib/storage'
 
 /*
@@ -38,13 +38,14 @@ export function useIsHandled(userId: string | undefined): (goalId: string) => bo
 
 /**
  * O id da cópia de cada meta em cada período novo, até o app fechar. Fica fora da tela porque ela pode
- * sair no meio: tentar de novo precisa do mesmo id, já que a resposta do banco pode ter se perdido.
+ * sair no meio: tentar de novo precisa do mesmo id, já que a resposta do banco pode ter se perdido. Ele sai da
+ * origem e do período, então outro aparelho que traga a mesma meta chega ao mesmo id e não duplica.
  */
 const copyIds = new Map<string, string>()
 const copyKey = (goalId: string, period: string) => `${goalId} ${period}`
 
 export function copyIdFor(goalId: string, period: string): string {
-  const id = copyIds.get(copyKey(goalId, period)) ?? newId()
+  const id = copyIds.get(copyKey(goalId, period)) ?? stableId('carry', goalId, period)
   copyIds.set(copyKey(goalId, period), id)
   return id
 }
