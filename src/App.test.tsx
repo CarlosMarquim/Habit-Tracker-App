@@ -16,7 +16,8 @@ vi.mock('./data/profile', () => ({
   updateProfile: vi.fn(),
 }))
 
-const logado = { session: { user: { id: 'u1' } } as Session, loading: false }
+const base = { offline: false, failed: false, retry: vi.fn() }
+const logado = { ...base, session: { user: { id: 'u1' } } as Session, loading: false }
 
 const seed = seedHabitos([habito('ler', 'Ler', '2026-12-01')], new Map(), '2026-12-21')
 
@@ -25,14 +26,24 @@ beforeEach(() => {
 })
 
 it('enquanto lê a sessão não mostra nem o login nem as abas', () => {
-  vi.mocked(useSession).mockReturnValue({ session: null, loading: true })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: true })
   renderApp(<App />)
   expect(screen.queryByRole('textbox')).toBeNull()
   expect(screen.queryByRole('navigation')).toBeNull()
 })
 
+it('quando não dá para ler a sessão, avisa e deixa tentar de novo', async () => {
+  const retry = vi.fn()
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: false, failed: true, retry })
+  renderApp(<App />)
+  expect(screen.getByText('Não foi possível abrir sua conta.')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
+  expect(retry).toHaveBeenCalledOnce()
+})
+
 it('sem sessão mostra o login', () => {
-  vi.mocked(useSession).mockReturnValue({ session: null, loading: false })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: false })
   renderApp(<App />, { route: '/metas' })
   expect(screen.getByRole('textbox', { name: 'Seu e-mail' })).toBeInTheDocument()
   expect(screen.queryByRole('navigation')).toBeNull()
@@ -48,9 +59,9 @@ it('quem entra depois de outra pessoa sair começa em Hoje, não na tela onde el
   vi.mocked(useSession).mockReturnValue(logado)
   const { rerender } = renderApp(<App />, { route: '/ajustes', seed })
   expect(screen.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeInTheDocument()
-  vi.mocked(useSession).mockReturnValue({ session: null, loading: false })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: false })
   rerender(<App />)
-  vi.mocked(useSession).mockReturnValue({ session: { user: { id: 'u2' } } as Session, loading: false })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: { user: { id: 'u2' } } as Session, loading: false })
   rerender(<App />)
   expect(await screen.findByRole('heading', { level: 1, name: 'Hoje' })).toBeInTheDocument()
 })
@@ -63,7 +74,7 @@ it('depois de sair, uma gravação que falha tarde não mostra aviso no login', 
   await userEvent.click(screen.getByRole('radio', { name: 'Claro' }))
   await waitFor(() => expect(updateProfile).toHaveBeenCalled())
 
-  vi.mocked(useSession).mockReturnValue({ session: null, loading: false })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: false })
   queryClient.clear()
   rerender(<App />)
   await act(async () => {
@@ -80,7 +91,7 @@ it('um aviso que já estava na tela some ao sair', async () => {
   const { rerender } = renderApp(<App />, { route: '/ajustes', seed })
   await userEvent.click(screen.getByRole('radio', { name: 'Claro' }))
   expect(await screen.findByRole('status')).toBeInTheDocument()
-  vi.mocked(useSession).mockReturnValue({ session: null, loading: false })
+  vi.mocked(useSession).mockReturnValue({ ...base, session: null, loading: false })
   rerender(<App />)
   expect(screen.queryByRole('status')).toBeNull()
 })

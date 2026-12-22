@@ -1,24 +1,17 @@
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
 import './index.css'
-import App from './App.tsx'
-import { watchAccount } from './auth/watchAccount'
-import { createQueryClient } from './data/queries'
-import { supabase } from './data/supabase'
-import { flushOnHide, persistOptions } from './offline/persist'
+import { MissingConfig } from './config/MissingConfig'
+import { missingEnv } from './config/missingEnv'
 
-const queryClient = createQueryClient()
-watchAccount(supabase, queryClient)
-flushOnHide(queryClient)
-
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <PersistQueryClientProvider client={queryClient} persistOptions={persistOptions}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
-    </PersistQueryClientProvider>
-  </StrictMode>,
-)
+// Nada que importe o cliente do servidor entra aqui: sem as variáveis ele quebraria antes de mostrar o aviso.
+const missing = missingEnv(import.meta.env)
+if (missing.length > 0) {
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <MissingConfig missing={missing} />
+    </StrictMode>,
+  )
+} else {
+  void import('./bootstrap')
+}

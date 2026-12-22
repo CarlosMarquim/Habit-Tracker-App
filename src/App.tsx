@@ -3,12 +3,23 @@ import { AppRoutes } from './app/router'
 import { ToastProvider } from './app/ToastProvider'
 import { useSession } from './auth/useSession'
 import { LoginScreen } from './features/auth/LoginScreen'
+import { EmptyState } from './ui/EmptyState'
 
 function App() {
-  const { session, loading } = useSession()
+  const { session, loading, failed, retry } = useSession()
   const { pathname } = useLocation()
   // Enquanto lê a sessão guardada fica só o fundo, para o login não piscar para quem já entrou.
   if (loading) return null
+  if (failed) {
+    return (
+      <EmptyState
+        icon="semrede"
+        text="Não foi possível abrir sua conta."
+        actionLabel="Tentar de novo"
+        onAction={retry}
+      />
+    )
+  }
   if (!session) {
     return (
       <>
