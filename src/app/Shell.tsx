@@ -1,6 +1,7 @@
 import { useLayoutEffect } from 'react'
 import { Outlet, useLocation, useMatch } from 'react-router'
 import { useAddTask } from '../features/tasks/useAddTask'
+import { OfflineSync } from '../offline/OfflineSync'
 import { Fab } from '../ui/Fab'
 import { GlassTabBar } from '../ui/GlassTabBar'
 import { SideNav } from '../ui/SideNav'
@@ -25,6 +26,7 @@ export function Shell({ tabBar = true }: ShellProps) {
 
   return (
     <div className="lm-root app-shell">
+      <OfflineSync />
       {wide ? (
         <div className="app-side">
           <SideNav onAdd={addTask} />

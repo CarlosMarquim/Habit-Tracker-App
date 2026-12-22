@@ -1,4 +1,4 @@
-import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
+import { onlineManager, useQuery, useQueryClient, type QueryClient, type UseQueryResult } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { useOptimistic } from '../../app/useOptimistic'
 import { useToast } from '../../app/useToast'
@@ -176,9 +176,17 @@ export function useWeek(start: CalendarDate, { withPrevious = false } = {}): Wee
   const needsCopy = settled && shouldCopyWeek(start, today, base, stored)
   /**
    * Uma tentativa por semana a cada vez que a tela abre, dê no que der: a cópia pode falhar, ou dar certo sem
-   * criar nada, se a rotina foi esvaziada em outro aparelho.
+   * criar nada, se a rotina foi esvaziada em outro aparelho. Quando a rede volta, vale mais uma: sem internet
+   * a cópia nem começa. A releitura que vem depois de enviar a fila faz a tela tentar.
    */
   const tried = useRef(new Set<CalendarDate>())
+  useEffect(
+    () =>
+      onlineManager.subscribe((online) => {
+        if (online) tried.current.clear()
+      }),
+    [],
+  )
   useEffect(() => {
     if (!needsCopy || tried.current.has(start)) return
     tried.current.add(start)

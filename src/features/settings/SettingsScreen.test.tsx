@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { QueryKey } from '@tanstack/react-query'
+import { hydrate, onlineManager, type QueryKey } from '@tanstack/react-query'
 import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -231,6 +231,25 @@ describe('sair da conta', () => {
     expect(pergunta()).toHaveTextContent(VOLTAR)
     await userEvent.click(within(pergunta()).getByRole('button', { name: 'Sair da conta' }))
     expect(signOut).toHaveBeenCalledTimes(1)
+  })
+
+  it('conta também as ações sem internet trazidas do aparelho ao abrir', async () => {
+    onlineManager.setOnline(false)
+    const { queryClient } = abrir()
+    const restored = { context: undefined, data: undefined, error: null, failureCount: 0, failureReason: null, isPaused: true, status: 'pending' as const, submittedAt: 0 }
+    act(() =>
+      hydrate(queryClient, {
+        queries: [],
+        mutations: [
+          { mutationKey: ['done', 'habit.mark'], meta: { background: false, offline: 'habit.mark' }, scope: { id: 'done' }, state: { ...restored, variables: { habitId: 'ler', date: '2026-12-21', done: true } } },
+          { mutationKey: ['tasks', 'task.complete'], meta: { background: false, offline: 'task.complete' }, scope: { id: 'tasks' }, state: { ...restored, variables: { id: 't1', completedOn: '2026-12-21' } } },
+        ],
+      }),
+    )
+    await userEvent.click(botao('Sair da conta'))
+    expect(pergunta()).toHaveTextContent('2 mudanças ainda não foram salvas')
+    onlineManager.setOnline(true)
+    queryClient.getMutationCache().clear()
   })
 
   it('a cópia automática da semana, que a pessoa não pediu, não entra na conta', async () => {

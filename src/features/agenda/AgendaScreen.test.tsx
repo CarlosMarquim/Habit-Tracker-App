@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { onlineManager } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -142,6 +143,23 @@ describe('cópia da semana', () => {
     queryClient.setQueryData(['weeksFrom', ATUAL], [])
     await copiada()
     await waitFor(() => expect(queryClient.getQueryState(['weeksFrom', ATUAL])?.isInvalidated).toBe(true))
+  })
+
+  it('a cópia automática que falhou é tentada de novo uma vez quando a rede volta', async () => {
+    resetBank({ types, base })
+    mockWeeks()
+    vi.mocked(ensureWeekCopy).mockRejectedValueOnce(new Error('sem rede'))
+    reabrir()
+    await waitFor(() => expect(ensureWeekCopy).toHaveBeenCalledTimes(1))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(guardada(ATUAL)).toBeUndefined()
+
+    act(() => onlineManager.setOnline(false))
+    act(() => onlineManager.setOnline(true))
+    await copiada()
+    expect(ensureWeekCopy).toHaveBeenCalledTimes(2)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+    expect(ensureWeekCopy).toHaveBeenCalledTimes(2) // uma vez só
   })
 
   it('semana que já existe no banco não é copiada, nem com blocos apagados', async () => {
