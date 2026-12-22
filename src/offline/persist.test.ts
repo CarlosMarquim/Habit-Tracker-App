@@ -7,6 +7,7 @@ import {
   OWNER_KEY,
   cacheOwner,
   deserialize,
+  deviceStorage,
   flushOnHide,
   forgetDeviceCache,
   serialize,
@@ -47,6 +48,7 @@ function mutation(options: { status: string; meta?: Record<string, unknown> }): 
 }
 
 afterEach(() => {
+  Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
   vi.useRealTimers()
   vi.restoreAllMocks()
   localStorage.clear()
@@ -83,7 +85,6 @@ describe('persistência do cache', () => {
     localStorage.clear()
     document.dispatchEvent(new Event('visibilitychange'))
     expect(localStorage.getItem(CACHE_KEY)).toBeNull()
-    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
   })
 
   it('fechar a página (pagehide) também grava na hora', () => {
@@ -92,6 +93,18 @@ describe('persistência do cache', () => {
     const stop = flushOnHide(queryClient)
     window.dispatchEvent(new Event('pagehide'))
     expect(localStorage.getItem(CACHE_KEY)).toContain('h2')
+    stop()
+  })
+
+  it('sem acesso ao localStorage, não lança erro', () => {
+    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
+      throw new DOMException('bloqueado', 'SecurityError')
+    })
+    expect(deviceStorage()).toBeUndefined()
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(['habits'], [{ id: 'h3' }])
+    const stop = flushOnHide(queryClient)
+    expect(() => window.dispatchEvent(new Event('pagehide'))).not.toThrow()
     stop()
   })
 

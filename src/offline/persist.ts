@@ -40,8 +40,17 @@ export function deserialize(text: string): PersistedClient {
   return client
 }
 
+/** `window.localStorage` lança erro em navegadores que bloqueiam o armazenamento; sem ele, o persister não faz nada. */
+export function deviceStorage(): Storage | undefined {
+  try {
+    return window.localStorage
+  } catch {
+    return undefined
+  }
+}
+
 export const persister: Persister = createSyncStoragePersister({
-  storage: window.localStorage,
+  storage: deviceStorage(),
   key: CACHE_KEY,
   serialize,
   deserialize,
@@ -91,7 +100,7 @@ const immediatePersister: Persister = {
   ...persister,
   persistClient: (client) => {
     try {
-      localStorage.setItem(CACHE_KEY, serialize(client))
+      deviceStorage()?.setItem(CACHE_KEY, serialize(client))
     } catch {
       // armazenamento cheio ou bloqueado: fica a última gravação normal
     }
