@@ -143,3 +143,32 @@ test('com a sessão vencida e sem rede, continua na conta @pwa', async ({ page, 
   await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'Sem conexão' })).toBeVisible()
 })
+
+test('sair da conta sem internet e com a sessão vencida leva ao login logo, sem erro @pwa', async ({ page, context }) => {
+  const url = process.env.VITE_SUPABASE_URL
+  if (!url) throw new Error('Faltou VITE_SUPABASE_URL no .env.local')
+  const { data } = await me().db.auth.getSession()
+  if (!data.session) throw new Error('O usuário de teste está sem sessão')
+  const expired = { ...data.session, expires_at: Math.floor(Date.now() / 1000) - 3600 }
+
+  await openAs(page, me())
+  await skipFirstUse(page, me())
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible()
+  await waitForServiceWorker(page)
+  await page.evaluate(
+    ({ key, session }) => window.localStorage.setItem(key, session),
+    { key: authStorageKey(url), session: JSON.stringify(expired) },
+  )
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Hoje', level: 1 })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Ajustes' }).click()
+  await page.getByRole('button', { name: 'Sair da conta' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sair da conta' }).click()
+  // O supabase-js segura a saída enquanto tenta renovar o token vencido (~25 s): aqui só cabem poucos segundos.
+  await expect(page.getByRole('button', { name: 'Entrar com o Google' })).toBeVisible({ timeout: 5_000 })
+  await expect(page.getByRole('alert')).toBeHidden()
+  expect(await page.evaluate(() => window.localStorage.getItem('app-cache'))).toBeNull()
+})
