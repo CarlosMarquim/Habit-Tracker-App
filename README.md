@@ -145,7 +145,7 @@ O app já tem todas as telas: Hoje, Tarefas, Hábitos (com a grade do mês), Age
 - **E-mail (SMTP):** Brevo, `smtp-relay.brevo.com`, porta `587`, remetente "Habit Tracker". O Supabase só deixa editar os modelos de e-mail depois de ligar um SMTP próprio.
 - **Modelos "Magic link or OTP" e "Confirm signup":** assunto "Seu código de acesso", corpo `Seu código para entrar: {{ .Token }}`.
 - **Tamanho do código (Email OTP Length):** `6`. O padrão do Supabase é 8, e o app espera 6.
-- **URL Configuration:** Site URL `http://localhost:5173` e Redirect URL `http://localhost:5173/**`.
+- **URL Configuration:** Site URL `https://habit-tracker-app-nu-coral.vercel.app`; Redirect URLs `http://localhost:5173/**` e `https://habit-tracker-app-nu-coral.vercel.app/**`.
 - **Google:** cliente OAuth "Habit Tracker" no Google Cloud, em modo de teste: só os e-mails da lista de usuários de teste conseguem entrar.
 
 **Se o código por e-mail parar de chegar:** a chave SMTP do Brevo expira depois de 90 dias sem uso (e, de qualquer jeito, em 1 ano). Gere uma nova no Brevo (*Configurações → SMTP & API → SMTP*) e troque a senha em *Authentication → Emails → SMTP Settings* no Supabase. O login pelo Google continua funcionando nesse meio-tempo.
@@ -154,7 +154,7 @@ O app já tem todas as telas: Hoje, Tarefas, Hábitos (com a grade do mês), Age
 
 ## Publicar
 
-O app é publicado na Vercel, que gera uma nova versão a cada push. O passo a passo (conta, chaves, endereço e login) está em [docs/publicar-na-vercel.md](docs/publicar-na-vercel.md). As chaves `VITE_…` vão para a Vercel; `SUPABASE_SECRET_KEY` e `SUPABASE_DB_URL` nunca.
+O app está no ar em https://habit-tracker-app-nu-coral.vercel.app. Ele é publicado na Vercel, que gera uma nova versão a cada push. O passo a passo (conta, chaves, endereço e login) está em [docs/publicar-na-vercel.md](docs/publicar-na-vercel.md). As chaves `VITE_…` vão para a Vercel; `SUPABASE_SECRET_KEY` e `SUPABASE_DB_URL` nunca.
 
 ## Como saberemos que está funcionando
 
